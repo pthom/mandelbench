@@ -5,7 +5,7 @@
 
 How fast can Python and your computer be?
 
-mandelbench draws the same Mandelbrot set in seven ways, and times each one:
+mandelbench draws the same Mandelbrot set in six ways, and times each one:
 
 - plain Python
 - NumPy
