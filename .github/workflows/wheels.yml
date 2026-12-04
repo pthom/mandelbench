@@ -64,6 +64,26 @@ jobs:
           name: dist-linux_${{ matrix.arch }}
           path: dist/*.whl
 
+  # The whole app, under a virtual display, against a fake server: with the oldest imgui-bundle the package accepts,
+  # and with the newest on PyPI. The page is written against the bundle's main branch: this catches what is newer.
+  app_test:
+    name: App test, imgui-bundle ${{ matrix.imgui_bundle }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        imgui_bundle: ["==1.93.101", ">=1.93.101"]  # the floor of pyproject.toml's dependency, and the newest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - run: sudo apt-get update && sudo apt-get install -y xvfb libgl1 libegl1 libgl1-mesa-dri
+      - run: uv build --wheel
+      - name: The app, against a fake server
+        run: >
+          xvfb-run -a -s "-screen 0 1920x1080x24"
+          uv run --no-project --python 3.15 --with "$(ls dist/*.whl)" --with "imgui-bundle${{ matrix.imgui_bundle }}"
+          python tests/run_with_fake_server.py
+
   sdist:
     runs-on: ubuntu-latest
     steps:
@@ -77,7 +97,7 @@ jobs:
 
   publish:
     if: inputs.publish
-    needs: [wheels, wheels_linux, sdist]
+    needs: [wheels, wheels_linux, app_test, sdist]
     runs-on: ubuntu-latest
     # The `pypi` environment is the repository's: its required reviewer holds the release until they approve
     environment: pypi
