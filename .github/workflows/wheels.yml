@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macos_arm64, os: macos-14 }
+          - { name: macos_arm64, os: macos-latest }  # Apple Silicon; the kernel still targets macOS 14 (hatch_build.py)
           - { name: windows_x64, os: windows-latest, msvc_arch: x64 }
           - { name: windows_arm64, os: windows-11-arm, msvc_arch: arm64 }
     steps:
