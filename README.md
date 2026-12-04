@@ -1,5 +1,8 @@
 # mandelbench
 
+> [!NOTE]
+> A draft: mandelbench is not on PyPI yet.
+
 How fast can Python and your computer be?
 
 mandelbench draws the same Mandelbrot set in seven ways, and times each one:
