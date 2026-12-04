@@ -2,7 +2,9 @@
 
     uv run --with imgui-bundle --with numpy --with pillow python make_icon.py
 
-Writes src/mandelbench/assets/app_settings/icon.png (the window's icon, and the Dock's on macOS).
+Writes, in src/mandelbench/assets/:
+- app_settings/icon.png: the window's icon (Windows, Linux), the square filling the picture;
+- dock_icon.png: the Dock's icon (macOS), with the margin of Apple's grid, as the icons beside it.
 """
 import sys
 from pathlib import Path
@@ -15,6 +17,7 @@ SIZE = 1024  # pixels: hello_imgui asks for 256 at least, 512 or more is better
 CENTER, WIDTH = (-0.75, 0.0), 2.9  # the part of the plane it shows: the whole set
 MAX_ITER = 256
 CORNER = 0.22  # the corners' radius, as a share of the side: as macOS draws its icons
+DOCK_SQUARE = 824  # macOS's Dock: the rounded square inside the 1024 px canvas (Apple's grid), the rest transparent
 
 sys.path.insert(0, str(HERE / "src" / "mandelbench" / "page"))
 import python_speed as speed  # noqa: E402
@@ -35,10 +38,24 @@ def main() -> None:
         iterations[escaped], last_abs_z[escaped] = n + 1, np.abs(z[escaped])
         active &= ~escaped
     picture = Image.fromarray(speed.colors(iterations, last_abs_z, MAX_ITER), "RGB").convert("RGBA")
+    assets = HERE / "src" / "mandelbench" / "assets"
+    save(rounded(picture), assets / "app_settings" / "icon.png")
+    dock_icon = Image.new("RGBA", picture.size, (0, 0, 0, 0))
+    margin = (SIZE - DOCK_SQUARE) // 2
+    dock_icon.paste(rounded(picture.resize((DOCK_SQUARE, DOCK_SQUARE), Image.Resampling.LANCZOS)), (margin, margin))
+    save(dock_icon, assets / "dock_icon.png")
+
+
+def rounded(picture: Image.Image) -> Image.Image:
     mask = Image.new("L", picture.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, SIZE - 1, SIZE - 1), radius=int(CORNER * SIZE), fill=255)
+    side = picture.size[0]
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, side - 1, side - 1), radius=int(CORNER * side), fill=255)
+    picture = picture.copy()
     picture.putalpha(mask)
-    path = HERE / "src" / "mandelbench" / "assets" / "app_settings" / "icon.png"
+    return picture
+
+
+def save(picture: Image.Image, path: Path) -> None:
     picture.save(path)
     print(f"Wrote {path}")
 

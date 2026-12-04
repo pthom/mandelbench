@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 PAGE = HERE / "page"
-ICON = HERE / "assets" / "app_settings" / "icon.png"
+DOCK_ICON = HERE / "assets" / "dock_icon.png"  # macOS: with the margin of Apple's grid (make_icon.py)
 PYPI_URL = "https://pypi.org/pypi/mandelbench/json"  # its latest version: a newer one is told at the window's corner
 INI_FILENAME = "mandelbench.ini"  # the settings, and the page's key for the shared runs, in the user's settings folder
 
@@ -67,7 +67,7 @@ def gui() -> None:
 
 def set_macos_dock_icon() -> None:
     """macOS: the icon in the Dock and in Cmd-Tab. A window has no icon of its own there, so hello_imgui's icon.png
-    shows nowhere: AppKit gets it here, through the Objective-C runtime."""
+    shows nowhere: AppKit gets DOCK_ICON here, through the Objective-C runtime."""
     objc = ctypes.cdll.LoadLibrary("/usr/lib/libobjc.A.dylib")
     ctypes.cdll.LoadLibrary("/System/Library/Frameworks/AppKit.framework/AppKit")
     objc.objc_getClass.restype = objc.sel_registerName.restype = ctypes.c_void_p
@@ -80,7 +80,7 @@ def set_macos_dock_icon() -> None:
         arguments = [argument] if argument else []
         return objc.objc_msgSend(receiver, objc.sel_registerName(selector), *arguments)  # type: ignore[no-any-return]
 
-    path = send(objc.objc_getClass(b"NSString"), b"stringWithUTF8String:", str(ICON).encode())
+    path = send(objc.objc_getClass(b"NSString"), b"stringWithUTF8String:", str(DOCK_ICON).encode())
     image = send(send(objc.objc_getClass(b"NSImage"), b"alloc"), b"initWithContentsOfFile:", path)
     application = send(objc.objc_getClass(b"NSApplication"), b"sharedApplication")
     if image:
