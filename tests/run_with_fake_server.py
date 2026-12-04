@@ -56,7 +56,7 @@ def gui() -> None:
         Test.sent = True
     elif speed.RUNS.sending is None:
         Test.outcome = {"run": run, "own_id": speed.RUNS.own_id, "send_error": speed.RUNS.send_error,
-                        "newer_version": app.NewerVersion.text}
+                        "newer_version": app.NewerVersion.text, "kernel": speed.KERNEL._name}
         hello_imgui.get_runner_params().app_shall_exit = True
 
 
@@ -75,6 +75,7 @@ test_ini = Path(hello_imgui.ini_folder_location(hello_imgui.IniFolderType.app_us
 test_ini.unlink(missing_ok=True)
 print(json.dumps(Test.outcome, indent=1))
 print("Received by the fake server:", json.dumps(RECEIVED))
-ok = len(RECEIVED) == 1 and Test.outcome.get("own_id") == 999 and "9.9.9" in Test.outcome.get("newer_version", "")
+ok = (len(RECEIVED) == 1 and Test.outcome.get("own_id") == 999 and "9.9.9" in Test.outcome.get("newer_version", "")
+      and "mandel_kernel_prebuilt" in Test.outcome.get("kernel", ""))  # the wheel's kernel: nothing compiled
 print("OK" if ok else "FAILED")
 sys.exit(0 if ok else 1)
