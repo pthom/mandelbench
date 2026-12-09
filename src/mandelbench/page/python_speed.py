@@ -1,11 +1,11 @@
 """How fast can Python and your computer be? An impromptu benchmark
 
 A picture of the Mandelbrot set, computed again and again: in plain Python, with NumPy, in C++ on one thread and on
-all the cores, on the GPU and, in a browser, in JavaScript. Each card shows how many times faster than Python its
-step is, and its speed. Click a card: it turns over and tells how its step works, in short, and a button opens the
-full text with its code. The band under the cards runs the steps again, at another limit of iterations.
+all the cores, on the GPU and, in a browser, in JavaScript. Each strategy's track shows its speed, and how many
+times faster than plain Python it is. Choose a track: its short note tells how the strategy works, and "How it works"
+opens its page, with its code. The band under the tracks runs them all again, at another limit of iterations.
 
-One Python program runs everything: it draws the interface, starts each step and times it. Only the loop over the
+One Python program runs everything: it draws the interface, starts each strategy and times it. Only the loop over the
 pixels changes hands.
 
 The C++ (mandel_kernel.cpp) knows nothing of the GUI: it fills two numpy arrays, and Python shows them. So it needs
@@ -17,132 +17,167 @@ vswhere.exe, or set VISUAL_STUDIO below). A real project builds it once with CMa
 app's own wheel (or as a nanobind module, for a typed API).
 
 In a browser (Pyodide), the C++ is compiled beforehand to WebAssembly (build_wasm.sh), and it runs on all the cores
-in Web Workers (speed_web_workers.py, mandel_worker.js). One more step runs there only: a plain JavaScript function
+in Web Workers (speed_web_workers.py, mandel_worker.js). One more strategy runs there only: a plain JavaScript function
 (mandel_loop.js).
 
-The GPU step is a shader (speed_shader.py): WebGL runs it in a browser (speed_webgl.py), OpenGL on the desktop
+The GPU strategy is a shader (speed_shader.py): WebGL runs it in a browser (speed_webgl.py), OpenGL on the desktop
 (speed_opengl.py, which needs PyOpenGL: pip install PyOpenGL).
 
 This file is its own narrative (narrative programming, see imgui_rich_md): the ::md sections below are the texts
-of the cards and of the pages they open, next to the code they explain.
+of the short notes and of the strategies' pages, next to the code they explain.
 """
 
-r"""::md Intro
-### What is this page?
-Each card computes a picture of the [Mandelbrot set](https://en.wikipedia.org/wiki/Mandelbrot_set), with a
-different strategy. The large number on a card tells how many times faster than plain Python its step is.
+r"""::md What's this
+WAYS ways to run one hot loop, from plain Python to the GPU. Each track shows one strategy and its speedup over the
+baseline (plain Python), on a log scale.
 
-The picture has 480 x 320 pixels. Each pixel repeats `z = z*z + c` until z escapes: at most 256 times for Python
-and NumPy, 4096 times for the faster steps. So a card shows a speed, in iterations per second, and the large
-number compares the speeds.
-
-One iteration takes about ten operations: additions, multiplications and tests. A processor's clock ticks a few
-billion times a second. The C++ step does about one operation per tick, and plain Python one every few dozen ticks.
-
-In a browser, the program runs on [Pyodide](https://pyodide.org), which is Python compiled to WebAssembly. Its
-interface is [Dear ImGui Bundle](https://github.com/pthom/imgui_bundle). You can edit it and run it in the
-[playground](https://imgui-bundle.pages.dev/playground/?demo=python_speed).
-
-**Click a card**: it turns over, and tells how its step works, in short. Its button opens the full text, with the
-code. **Play with the band** under the cards: it runs all the steps again, at another limit of iterations.
+Choose a track to see how it works.
 """
 
-r"""::md Welcome
-Python is the glue. It draws this page, starts each step and times it. Only the loop over the pixels changes
-hands, from the interpreter to your GPU.
+r"""::md What's this, on a phone
+WAYS ways to run one hot loop, from plain Python to the GPU, with their speedups on a log scale.
 
-##### What the first runs told us
-* **Firefox runs this Python about three times slower than Safari**, on the same machine. Each browser has its own
-  WebAssembly engine.
-* **C++ in a browser is close to native**: about 15% slower on this loop. Python loses more: it runs 2 to 3 times
-  faster on the desktop.
-* **A browser may hide your cores.** On a Mac with 14 cores, Firefox told this page 4, and Safari 8.
-* **On battery, Chrome's JavaScript ran about 30% slower.** Its energy saver keeps the JIT in a slower tier.
+Choose a track to see how it works.
 """
 
-r"""::md The guide
-![A view of the Mandelbrot guide, deep in the set](https://imgui-bundle.pages.dev/resources/playground/mandelbrot_engines.jpg)
-
-**The same idea at work:** a guided tour of the Mandelbrot set. Python steers, and the GPU draws, down to a zoom of
-10^28. [Take the full tour](https://imgui-bundle.pages.dev/playground/?demo=mandelbrot_engines)
+r"""::md The band in short
+* *Run them all again.* Choose a number of iterations: every strategy runs again, up to that many iterations per
+  pixel. “Benchmark” brings back the benchmark's own limits.
+* *The big numbers stay.* During that run, the line under each name shows its figures, e.g. “at 256: 12x”. The big
+  multiplier stays the benchmark's.
+* *Try 64.* The GPU's speed multiplier drops: its fixed costs take over. The C++ gets faster: its note tells why.
 """
 
-r"""::md Medical imaging
-![The medical imaging demo: a chest scan and its lung, measured](https://imgui-bundle.pages.dev/resources/playground/medical_imaging.jpg)
-
-[Medical imaging](https://imgui-bundle.pages.dev/playground/?demo=medical_imaging): a chest scan, measured in 3D
+r"""::md Info in short
+* *A benchmark of your machine and your browser.* One simple but heavy task: drawing the
+  [Mandelbrot set](https://en.wikipedia.org/wiki/Mandelbrot_set). Seven strategies, one track each: plain Python
+  first, the baseline, then six ways to speed it up. New to the set?
+  [Holly Krieger explains it on Numberphile](https://www.youtube.com/watch?v=NGMRB4O922I).
+* *A Python program runs this page.* It runs in your browser, thanks to [Pyodide](https://pyodide.org) and
+  [Dear ImGui Bundle](https://github.com/pthom/imgui_bundle). It starts each strategy and times it.
+* *Only the loop changes hands.* Python hands it to NumPy, to JavaScript, to C++ compiled to WebAssembly, to Web
+  Workers for all the cores, or to the GPU through WebGL.
+* *Are the numbers fair?* Each strategy runs the loop as it would for a plain web page. Python only starts it and
+  waits for the answer.
+* *Can a Python GUI be fast?* Yes. [Dear ImGui](https://github.com/ocornut/imgui) draws this page on your GPU.
+  Python builds each frame in FRAME_MS ms, so it could reach FRAME_FPS FPS without
+  [vsync](https://en.wikipedia.org/wiki/Screen_tearing#Vertical_synchronization).
+  *The benchmark is running: the page may stutter until it ends.*
 """
 
-r"""::md Rotor monitor
-![The rotor monitor: its signals, their spectra and a spectrogram](https://imgui-bundle.pages.dev/resources/playground/rotor_dashboard.jpg)
+r"""::md Info in short, in the app
+* *A benchmark of your machine.* One simple but heavy task: drawing the
+  [Mandelbrot set](https://en.wikipedia.org/wiki/Mandelbrot_set). Six strategies, one track each: plain Python
+  first, the baseline, then five ways to speed it up. New to the set?
+  [Holly Krieger explains it on Numberphile](https://www.youtube.com/watch?v=NGMRB4O922I).
+* *A Python program runs this app.* It is built with [Dear ImGui Bundle](https://github.com/pthom/imgui_bundle),
+  and also runs in a browser. It starts each strategy and times it.
+* *Only the loop changes hands.* Python hands it to NumPy, to C++ through `ctypes`, to Python threads for all the
+  cores, or to the GPU through OpenGL.
+* *Do threads help Python?* Multithreading in pure Python does not speed up CPU-bound tasks (see the
+  [GIL](https://docs.python.org/3/glossary.html#term-global-interpreter-lock)). However, native code called by
+  Python can use multithreading at full speed (see the track "C++ N threads").
+* *Can a Python GUI be fast?* Yes. [Dear ImGui](https://github.com/ocornut/imgui) draws this app on your GPU.
+  Python builds each frame in FRAME_MS ms, so it could reach FRAME_FPS FPS without
+  [vsync](https://en.wikipedia.org/wiki/Screen_tearing#Vertical_synchronization).
+  *The benchmark is running: the page may stutter until it ends.*
+"""
 
-[A rotor's run-up monitor](https://imgui-bundle.pages.dev/playground/?demo=rotor_dashboard): live signals and
-spectra
+r"""::md Code view
+One Python program runs the page. The other files are what it hands the loop to.
+
+* [[python_speed.py]]: The page: its interface, the seven strategies, their timing, and its texts.
+* [[mandel_kernel.cpp]]: The C++ loops, simple and tuned.
+* [[build_wasm.sh]]: Compiles that C++ to WebAssembly.
+* [[mandel_loop.js]]: The JavaScript strategy.
+* [[speed_web_workers.py]]: Starts one Web Worker per core but one, and hands them strips of the picture.
+* [[mandel_worker.js]]: What each Web Worker runs.
+* [[speed_shader.py]]: The GPU strategy's shader.
+* [[speed_webgl.py]]: Runs the shader with WebGL.
+* [[speed_opengl.py]]: Runs the shader with OpenGL.
+* [[speed_runs.py]]: The shared runs: sending yours, listing the others.
 """
 
 r"""::md About
-![[#Intro]]
+### Speeding up a hot loop, from plain Python to the GPU
+Made by [Pascal Thomet](https://github.com/pthom) with [Dear ImGui Bundle](https://github.com/pthom/imgui_bundle).
+In a browser, it runs on [Pyodide](https://pyodide.org), which brings Python to the browser via WebAssembly.
 
-### How are the speeds measured?
-* *The same pixels.* Every step computes the same 480 x 320 pixels.
-* *Two limits.* Python and NumPy repeat a pixel's iteration 256 times at most: about 9 million iterations in all.
-  The faster steps go up to 4096: about 124 million. At 256, the GPU would finish in a fraction of a millisecond,
-  too little to time well.
-* *A speed.* It is the iterations of a step's picture, divided by its time. Plain Python has about the same speed
-  at both limits, so the faster steps can be compared with it.
-* *One step at a time.* The steps run in turn, never at once: they would share the cores.
-* *A sample of Python first.* At the start, plain Python computes one row in 6, spread over the picture: its speed
-  is known within a few percent, in a sixth of its time. The other steps then run, from NumPy to the GPU, and
-  compare with it: their speedups start with "≈". The full Python run comes last, and makes them exact.
-* *The computation only.* A time does not count the frames drawn meanwhile.
-* *The best of several runs.* Every step but plain Python runs twice at least, and again until half a second has
-  passed. It keeps its best time. The first run of compiled code can take twice as long: the browser optimizes it
-  while it runs.
-* *A GPU that warms up.* A graphics card that was idle raises its speed after a second or so under load. So the
-  GPU step first computes pictures for 2 seconds, without timing them. Then it times them, until half a second
-  brings no better time.
-* *A GPU kept busy.* The GPU computes the same pixels as the others, many times side by side before each wait:
-  one small picture would time the wait, not the card.
+This benchmark is also available in Dear ImGui Bundle's
+[playground](https://imgui-bundle.pages.dev/playground/?demo=python_speed), where you can edit and run it directly.
 
-### What does the band under the cards do?
-It runs all the steps again, at one limit of your choice: a *play*. Each card then shows a second line, for that
-run. The benchmark's figures stay above it.
+You may also run this benchmark on your desktop:
+```bash
+uvx mandelbench
+```
 
-* *The same picture for all.* In a play, Python computes as many iterations as the GPU. At 4096, it takes a while.
-* *No wait for the speedups.* Until Python finishes a play, the speedups compare with Python's speed in the
-  benchmark, and start with "≈".
-* *Try 64.* The GPU's speed drops: its fixed costs take most of its time. The C++ gets faster: its card's text
-  tells why.
+What did the first runs of this benchmark reveal? [Read the article](ARTICLE_URL).
 
-### C++ computes, Python shows
-* The C++ fills two NumPy arrays. It knows nothing of the interface.
+To hack the code, clone [pthom/mandelbench](https://github.com/pthom/mandelbench).
+
+New to the Mandelbrot set?
+* [Its Wikipedia page](https://en.wikipedia.org/wiki/Mandelbrot_set).
+* [Holly Krieger explains it on Numberphile](https://www.youtube.com/watch?v=NGMRB4O922I) (video).
+* [A guided tour of the set](https://imgui-bundle.pages.dev/playground/?demo=mandelbrot_engines), by the same author,
+  with Dear ImGui Bundle.
+"""
+
+r"""::md About, the method
+### How does the benchmark try to provide fair comparisons?
+* *The same pixels.* Every strategy computes the same 480 x 320 pixels.
+* *The number of iterations depends on the strategy.* Plain Python and NumPy stop at 256 iterations per pixel (to
+  keep the measure fast). The faster strategies go up to 4096.
+* *Speed is measured in iterations per second.* Plain Python's speed is about the same at both limits, so every
+  strategy compares with it. An iteration (`z = z^2 + c`) is worth about ten operations, most of them on
+  floating-point numbers.
+* *One strategy at a time.* The strategies run in turn, never at once: they would share the cores.
+* *Plain Python is sampled first.* It first computes one row in 6, which gives its speed within a few percent, in a
+  sixth of its time. The speedups start with "≈" until its full run, which comes last.
+* *The best of several runs.* Every strategy but plain Python runs again until half a second has passed, and keeps
+  its best time. The frames drawn meanwhile are not counted.
+* *The GPU, warmed up and kept busy.* It first computes for 2 seconds without timing, since an idle card is slow at
+  first. Then it draws many pictures side by side before each wait: one small picture would time the wait, not the
+  card. The GPU needs large workloads to be timed accurately: at 256 iterations, it would finish too fast for an
+  accurate measurement.
+
+### Why develop an online benchmark using Python instead of JavaScript?
+This page's question is Python itself: how fast it gets when it hands the hot loop to others. Its author is also the
+author of [Dear ImGui Bundle](https://github.com/pthom/imgui_bundle), which provides Python bindings for Dear ImGui,
+on the desktop and on the web.
+
+Driving the GPU or calling C++ modules from JavaScript would be perfectly possible, and the other strategies would run
+at about the same speed. Only plain Python and NumPy would be missing.
+
+### Why develop the benchmark in Python instead of C++?
+The performance gains would be very limited: the hot loop already uses C++, or even the GPU. The user interface also
+uses native code and the GPU, thanks to [Dear ImGui](https://github.com/ocornut/imgui).
+
+A Python app can be fast, as long as the heavy work is handled by native libraries (e.g. with NumPy or C++
+libraries). Of course, a Python loop over the pixels at each frame would be slow, as the benchmark's baseline shows.
+
+All in all, the speeds measured here, especially in the desktop version (`uvx mandelbench`), are close to what a full
+C++ program would get.
+
+### Python is the glue
+* The C++ code fills two NumPy arrays. It knows nothing of the user interface.
 * Python turns them into a picture, and shows it with one call (`immvision.image_display`).
 * So the C++ needs nothing from the imgui-bundle wheel: no headers, no matching version. Python loads it with
   [ctypes](https://docs.python.org/3/library/ctypes.html), from its standard library.
 
 ### What would a real project do?
-This demo compiles the C++ at its first run, with `c++`, or with MSVC on Windows. A real project builds it once
-with CMake. It ships the library in its own wheel, or as a [nanobind](https://nanobind.readthedocs.io) module for
-a typed API.
+This benchmark compiles the C++ functions into a shared library, native or WebAssembly, and Python calls them through
+`ctypes`.
 
-In a browser, [Emscripten](https://emscripten.org) compiles the same file to WebAssembly (`build_wasm.sh`), and
-`ctypes` loads it the same way.
+A more complex project would likely ship Python bindings via [pybind11](https://github.com/pybind/pybind11) or
+[nanobind](https://nanobind.readthedocs.io).
+
+*Note: The author also wrote [litgen](https://github.com/pthom/litgen), a tool to automate the generation of Python
+bindings from C++ code.*
 
 ### And numba, Cython, mypyc?
 [numba](https://numba.pydata.org), [Cython](https://cython.org) and [mypyc](https://mypyc.readthedocs.io) turn
-Python-like code into machine code. On a loop like this one, numba and Cython can reach the speed of the C++ step.
-
-They are not on this page:
-* numba compiles when the code runs, and it does not run in a browser.
-* Cython and mypyc compile when their package is built. In a browser, they would need a build for WebAssembly
-  beforehand, as the C++ of this page had.
-
-### Would the whole app be faster in C++?
-Very little. The heavy loop is already C++. What Python adds is the glue: the calls to the interface, and the
-calls to the C++.
-
-This holds while the heavy work stays in arrays, in NumPy or in C++. A Python loop over the pixels at each frame
-would be slow: the Plain Python step shows how slow.
+Python-like code into machine code, and on this loop numba and Cython can reach the C++'s speed. They are not on this
+page: numba does not run in a browser, and Cython and mypyc would need a WebAssembly build of their package.
 """
 
 # ruff: noqa: E402  # the story comes first
@@ -150,6 +185,7 @@ import ctypes
 import math
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -162,10 +198,11 @@ from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
+from urllib.parse import parse_qsl, urlencode
 
 import numpy as np
-from imgui_bundle import (ImVec2, ImVec4, em_size, hello_imgui, icons_fontawesome_6, imgui, imgui_ctx, imgui_kit,
-                          immapp, immvision, implot, rich_md)
+from imgui_bundle import (ImVec2, ImVec4, em_size, hello_imgui, icons_fontawesome_6, imgui, imgui_color_text_edit,
+                          imgui_ctx, imgui_kit, immapp, immvision, implot, rich_md)
 
 import speed_runs
 
@@ -176,7 +213,7 @@ FAST_MAX_ITER = 4096  # and for the faster ones: at 256, the GPU would finish in
 PLAY_MAX_ITERS = [64, 256, 1024, 4096]  # the limits that the band offers to play with: all the steps at the same one
 BENCHMARK_VERSION = 4  # of what the benchmark measures (the picture, the limits, the timing): a shared run compares
 #                        with the runs of its version
-ACCENT = (0.24, 0.45, 0.78, 1.0)  # the selected card's frame, and the progress bar: it reads in dark and light themes
+ACCENT = (0.247, 0.478, 0.839, 1.0)  # the selected choice, the info card's frame, and the progress bar
 SLICE_SECONDS = 0.03  # a slow step computes this long at each frame: the window stays alive
 REPEAT_SECONDS = 0.5  # a step runs again and again for this long, at least, and keeps its best time
 SAMPLE_ROWS = 6  # at the start, plain Python computes one row in this many: its speed, in a fraction of its time
@@ -188,43 +225,86 @@ GPU_MAX_SECONDS = 5.0  # then it goes on while its time gets better, up to this 
 CLEAR_GAIN = 0.02  # a time is clearly better than another when it is shorter by this share, at least
 NB_THREADS = os.cpu_count() or 4  # the threads of the last step
 VISUAL_STUDIO = ""  # Windows: Visual Studio's folder, if the demo does not find it (r"C:\Program Files\...")
-WIDE_EM = 56  # a window at least this wide, in em, shows the comparison beside the cards. A narrower one: under them
-CARDS_SHARE = 0.56  # the cards' share of a wide window's width
+WIDE_EM = 56  # a window at least this wide, in em, has a rail at its left, and the comparison beside the cards. A
+#               narrower one: a bar at its bottom, and the comparison in a place of its own
+NAV_BAR_EM = 3.8  # the height of the bar at the bottom of a narrow window, in em
+RAIL_EM = 5.5  # the width of the rail at the left of a wide window, in em
+NAV_ICON_FONT = 1.3  # a place's icon, in the bar or the rail, in multiples of the text's
+NAV_LABEL_FONT = 0.8  # and its name, under the icon
+NAV_PILL_EM = (3.4, 1.9)  # the pill behind the current place's icon: its width and its height, in em
+# The page's one theme: Dear ImGui Bundle's dark theme (Darcula, darker), with these colors
+THEME_COLORS = {"window_bg": "#1f2023", "popup_bg": "#2d3035", "border": "#3a3d43", "frame_bg": "#27292d",
+                "text": "#e8e9eb", "text_disabled": "#a3a8b0"}
+NAV_BG = "#191a1d"  # the bar's and the rail's ground
+ACCENT_LIGHT = "#6ea6f5"  # the accent, lighter: a text button on the card (Close)
+ACCENT_SOFT = "#2c3d5c"  # the accent, softened: the pill behind the current place, and the ground of "What's this?"
+ROWS_SHARE = 0.56  # the rows' share of a wide window's width: the comparison has the rest
 TITLE_FONT = 2.0  # the title's size, in multiples of the text's
 NARROW_TITLE_FONT = 1.5  # in a window too narrow for the title at this size: on two lines, at this size at most
-BADGE_EM = 1.25  # the diameter of the (i) on a card's front, in em
-TURN_SECONDS = 0.5  # a card turns over in this long
-TURNED_EM = (26.0, 27.0)  # the width and the height of a turned card, in em: room for its note. A small window: less
-EYE = 3.0  # how far the eye is from a card that turns, in widths of the card: closer, its far side shrinks more
-VEIL = 0.6  # behind a turned card, the other cards fade this far into the window's background
-PROSE_EM = 36  # the width of a text to read, in em: about 80 characters
+BADGE_EM = 1.25  # the diameter of the (i) of "What's this?", in em
+NOTE_EM = 24  # the width of a short note's card on a wide window, in em (a narrow one: the place's, less margins)
+INFO_NOTE_EM = 30  # and of the info note's card, which holds more
+TAP_HEIGHT_PX = 40.0  # the card's buttons on a phone: a thumb's height, in pixels at least
+NOTE_MARGIN_EM = 0.75  # around a short note's card on a narrow window, and above and below the tallest card, in em
+VEIL_ALPHA = 0.5  # the veil under a short note's card: black, this opaque
+GROW_SECONDS = 0.3  # a short note's card grows from its track in this long, and into a strategy's page
+FADE_SECONDS = 0.25  # then its content fades in, in this long, and the page's
+FADE_OUT_SECONDS = 0.1  # a card that closes: its content fades out in this long
+SHRINK_SECONDS = 0.2  # then it shrinks back into its track in this long
+OPEN_SECONDS = 0.2  # Compare's "Participate?" box opens, or closes, in this long
+PROSE_EM = 44  # the width of a text to read, in em: about 90 characters
+STEP_PAGE_EM = 64  # a strategy's page, centered: its header, its folds and its code (its text: PROSE_EM wide)
 PAGE_NAME_FONT = 1.3  # the name of a page to read, in its bar: its size, in multiples of the text's
-STRIP_FILL = 0.35  # in the welcome's strip, the fill of a step's box: the accent color, this opaque
-SMALL_FONT = 0.85  # the small texts of the welcome's bar, as a share of the page's
-THESIS_FONT = 1.7  # the welcome's first sentence: its size, in multiples of the text's (less on a narrow window)
-STEP_CARD_EM = 18  # on a step's page, the width of the step's picture, in em
+BAR_TAP_HEIGHT_PX = 32.0  # the buttons of a strategy's page's bar on a phone: a thumb's height, in pixels at least
+CODE_SIZES = (0.7, 0.775, 0.85, 0.925, 1.0)  # the code's sizes on the strategies' pages, as shares of its font
+CODE_SIZE_SHOWN_SECONDS = 1.0  # after A- or A+, the code's new size shows this long in the bar
+GAINS = (1.0, 125_000.0)  # the rows' bars: their log scale, as gains over plain Python (125 000x: a GPU's, Apple M1)
+GAIN_TICKS = [1, 10, 100, 1_000, 10_000, 100_000]  # the gains named above the bars
+GAIN_STUB = 0.03  # a bar's length at least, as a share of its track: a step with no gain yet keeps this stub
+GAIN_GROW_SECONDS = 0.5  # a bar grows to its length in this long, when its step's run ends
+ROW_GAP_EM = 0.35  # between two rows, in em
+ROW_PAD_EM = 0.35  # inside a row: around its picture, and between its columns, in em
+ROW_MIN_EM = 2.8  # a row's height at least, in em: on a short window, the rows scroll
+ROW_MAX_EM = 9  # and at most: on a tall window, the pictures stay small beside the figures
+ROW_PICTURE_SHARE = 0.3  # a row's picture takes this share of its width at most
+ROW_GAIN_FONT = 1.6  # a row's gain over plain Python, in multiples of the text's (less in a low row)
+ROW_BAR_EM = 0.32  # the thickness of a row's bar, in em
+# A phone whose place is shorter than this, in em, shows the compact page, so that all the tracks fit: a smaller
+# title, "What's this?" in one sentence, and each track on one line. Below it, the tracks get their own scroll.
+COMPACT_BELOW_EM = 40
+COMPACT_TITLE_SHARE = 0.8  # the compact page's title, as a share of the title's size
+COMPACT_ROW_EM = 2.4  # a compact track's height, at least, in em
+COMPACT_GAP_PX = 4.0  # between two compact tracks, in pixels
+FADE_PX = 46.0  # where the tracks scroll: the fade over the edge that hides some of them, in pixels
+STEP_CARD_EM = 18  # on a step's page, the width of the step's picture, in em at most
+STEP_PICTURE_SHARE = 0.45  # and as a share of the page's width at most: its figures stand beside it
 FACTS_TINT = 0.2  # the boxes of a step's best run, and of this machine's run: their ground, this far towards the accent
-RUNS_TABLE_EM = 18  # the height of the shared runs' table, in em, where the window is too short to give it the rest
+TABLE_LEAST_RUNS = 8  # the table shows this many runs at least: where the room is shorter, the column scrolls
 RUNS_TABLE_FONT = 0.85  # its font, as a share of the page's: a machine's name and six speeds are wide
-RUNS_TABLE_MIN_EM = 33  # a comparison narrower than this, in em, shows the speeds under each machine, not beside it
 SPEED_UNITS_IN_TABLE = ["M", "M", "M", "M", "G", "G", "G"]  # the unit of each speed's column: millions, or billions
 UNIT_SIZES = {"M": 1e6, "G": 1e9}  # in iterations per second
-# A unit's color, for its bars and its titles: on a dark theme, then on a light one
-UNIT_COLORS = {"M": ((0.26, 0.59, 0.98), (0.18, 0.50, 0.88)), "G": ((0.82, 0.55, 0.10), (0.69, 0.47, 0.0))}
-BAR_SPEEDS = (1e6, 1e13)  # the log scale of the bars under the speeds, the same for every column: 1 M to 10 T
+UNIT_COLORS = {"M": "#6ea6f5", "G": "#f2b84b"}  # a unit's color, for its bars and its titles: blue, amber
 BAR_EM = 0.3  # the thickness of such a bar, in em of the table's font
 SORT_MARK_EM = 0.9  # in the two-line table, the room of a title's sort mark, in em of its font
-SPEED_TITLES = ["Python", "NumPy", "JavaScript", "C++", "Threads", "C++ max", "GPU"]  # of a shared run's speeds
-SPEED_SHORT_TITLES = ["Py", "NumPy", "JS", "C++", "Thr.", "Max", "GPU"]  # where the columns are too narrow for them
+SPEED_TITLES = ["Python", "NumPy", "JavaScript", "C++", "Threads", "C++ tuned", "GPU"]  # of a shared run's speeds
+SPEED_SHORT_TITLES = ["Py", "NumPy", "JS", "C++", "Thr.", "Tuned", "GPU"]  # where the columns are too narrow for them
 RUNS_PLOT_EM = 16  # the height of their plot, in em
-RUNS_PLOT_NAMES_EM = 26  # a plot at least this wide, in em, names its steps in full ("Python", "Threads")
+RUNS_PLOT_TIGHT_EM = 22  # a plot narrower than this, in em, draws its texts in the table's smaller font
+RUNS_PLOT_NAMES_EM = 26  # You are here, at least this wide, in em, names its steps in full ("Python", "Threads")
+HERE_SPEED_EM = 30  # and at least this wide, in em, gives your speed beside your share ("42%, 127 M"), else under it
+PLOT_LEFT_AXIS_EM = 6  # All runs' left axis, its title and its speeds, in em: the steps' names share the rest
 PLOT_SPEEDS = (2e5, 1e13)  # the plot's range, in iterations per second: fixed, so a filter leaves the axes in place
 PICKED = (0.96, 0.45, 0.19, 1.0)  # in the plot, the run picked in the table
+HOVERED_ALPHA = 0.4  # and, this faint, the run under the mouse in the table
+COMPARE_VIEWS = ["All runs", "You are here", "Table"]  # the views of the shared runs: their plot; this machine's
+#                                                       place among them, strategy by strategy; their table
+ALL_RUNS_VIEW, HERE_VIEW, TABLE_VIEW = range(3)
+PLOT_KINDS = ["Dots", "Lines"]  # All runs: a dot per machine and per step, or a line per machine
+AS_DOTS, AS_LINES = range(2)
+SHEET_EM = 26  # the width of the filters' sheet on a wide window, in em (a narrow one: the window's)
 DEVICE_FILTERS = ["All", "Mobile", "Computers"]  # the shared runs to show, by device (a tablet is mobile)
 SPEEDUP_FONT = 2.4  # the size of "477x" on a card, in multiples of the text's (less on a small card)
 SPEED_UNITS = ["iterations/s", "iter/s"]  # after a card's speed: the first that fits under its picture
-CARD_GAP_EM = 1.2  # between two cards, in em
-CARD_PAD_EM = 0.4  # between a card and its frame, in em
 BAND_CONTRAST = 0.1  # the band's background: the window's, this far towards the text's color
 SHEET_CONTRAST = 0.05  # the sheet under the comparison: the same, a little: it sets it apart from the cards
 ESCAPE_RADIUS = 16.0  # a pixel escapes when |z| > 16 (2 would do, 16 gives smoother colors)
@@ -249,22 +329,34 @@ def grid() -> tuple[float, float, float]:
 #    escapes), and |z| at the last one (which smooths the colors).
 # ======================================================================================================================
 r"""::md Python
-Two Python loops compute the pixel values:
-- one over the pixels
-- one over the iterations of each pixel
-
-This is the slowest way, and the reference: the other cards count their speed from it.
-
 > [!TIP]
 > If you can, keep [hot loops](https://en.wikipedia.org/wiki/Hot_spot_(computer_programming)) out of Python.
-> The next step shows the easiest way: NumPy.
+> The second strategy shows the easiest way: [[numpy|NumPy]].
 
-*Why is it slow?* Each iteration of each pixel takes several steps of the Python interpreter. It reads the
-instruction, checks the types of the values, and makes a new number object for each result.
+##### **Plain, standard Python**
+No library, no compiler, no trick: the loop below runs as written, on CPython. In a browser,
+Pyodide runs that same CPython (compiled to WebAssembly).
 
-*The picture fills in.* A `yield` after each row lets the window draw a frame.
+##### **It reads like the math**
+`z = z * z + c` is the formula itself, written with Python's built-in complex numbers. That
+is why it is the baseline: the clearest version, against which the other strategies are measured.
 
 ![[#Python#code]]
+
+##### **Why it is slow**
+Each `z * z` creates a new complex object. Each `+`, each `abs()`, each comparison goes through the
+interpreter: it reads the instruction, checks the types of its operands, then dispatches the operation. A compiled
+loop does the same work in a few machine instructions, on numbers held in registers.
+
+##### **Single-threaded**
+In standard Python, more threads would not help: the
+[GIL](https://docs.python.org/3/glossary.html#term-global-interpreter-lock) lets only one thread run Python
+instructions at a time. Since Python 3.13, the
+[free-threaded](https://docs.python.org/3/howto/free-threading-python.html) build allows multiple threads to run Python
+code concurrently.
+
+##### **The interface remains responsive**
+A `yield` lets the picture refresh after each row.
 ::code
 """
 def python_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int,
@@ -284,25 +376,62 @@ def python_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int,
 
 
 r"""::md Python in short
-* *Slow on a hot loop.* The interpreter handles each iteration step by step, with no JIT compiler.
-* *Fast as the glue.* A few expressive lines that hand the heavy work to native code. The other cards do just
-  that.
+* *What it is.* Two plain Python loops: over the pixels, and over each pixel's iterations. It is the baseline:
+  every other strategy measures its speedup against it.
+* *Why it is slow.* The interpreter runs each instruction in several steps: it reads it, checks the types, and
+  makes a new object for each number. In a browser, it has no JIT compiler, unlike JavaScript.
+* *Where Python shines.* Python is readable, and good at delegating heavy work to native libraries (e.g. NumPy,
+  PyTorch, Dear ImGui Bundle). The other strategies show WAYS ways to do it.
 """
 
 
 r"""::md NumPy
-With [NumPy](https://numpy.org), the computation is written as operations on whole arrays. Each operation is
-[vectorized](https://numpy.org/doc/stable/user/whatisnumpy.html#why-is-numpy-fast): it runs over all the elements
-of an array, in optimized C code.
+##### **Whole arrays at once**
+With NumPy, z and c hold all the pixels. Each line of Python runs one
+[vectorized](https://numpy.org/doc/stable/user/whatisnumpy.html#why-is-numpy-fast) operation: a loop over all the
+elements, in compiled C. The interpreter's cost is paid once per line, not once per pixel.
 
-*All the pixels advance together.* One line of Python computes one iteration for all of them. The pixels that
-escaped leave the arrays, so the later iterations work on fewer and fewer pixels.
+##### **The simple version**
+Written plainly, the NumPy loop reads almost like the math:
 
-> [!NOTE]
-> Its cost: each line makes whole new arrays in memory. A compiled loop keeps the numbers of a pixel in the
-> processor instead: the C++ step.
+```python
+c = xs[None, :] + 1j * ys[:, None]        # one complex number per pixel
+z = np.zeros_like(c)
+iterations = np.full(c.shape, max_iter)   # max_iter: never escaped, in the set
+for n in range(max_iter):
+    z = z * z + c
+    escaped_now = (abs(z) > 2) & (iterations == max_iter)
+    iterations[escaped_now] = n
+```
+
+It is simplified: the textbook radius of 2, and no smoothing of the colors. It is also wasteful: every pixel is
+computed at every iteration, even after it escaped, and the escaped ones grow until they overflow. It runs about 3
+times slower than the benchmark's version.
+
+##### **Fewer and fewer pixels**
+The benchmark's version avoids that waste. After each iteration, a mask marks the pixels
+that just escaped. Their counts go into the picture, then they leave the arrays:
+
+![[#The escaped pixels leave]]
+
+`remaining` holds each pixel's place in the picture: `remaining[escaped]` gives the places of the pixels that just
+escaped, and their counts are written there. `~escaped` keeps the others. Many pixels escape within a few
+iterations, so the arrays shrink fast, and the later iterations cost less.
+
+##### **Not NumPy's best case for readability**
+Each pixel stops at its own time, so the code must track which pixels
+remain, and the formula gets lost in the bookkeeping. NumPy reads best when every element gets the same work.
+Blending two images, for example, is one line: `mix = 0.7 * photo + 0.3 * overlay`.
 
 ![[#NumPy#code]]
+
+##### **Why it is not faster**
+Each operation reads whole arrays from memory and writes a new one. A pixel's numbers travel
+between memory and the processor at every step, where a compiled loop keeps them in registers. And NumPy runs this
+on one core.
+
+##### **In a browser**
+NumPy is compiled to WebAssembly there, and runs about half as fast as on the desktop.
 ::code
 """
 def numpy_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> Progress:
@@ -317,58 +446,79 @@ def numpy_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) ->
     for n in range(1, max_iter + 1):
         z = z * z + c
         abs_z = np.abs(z)
+        # ::code The escaped pixels leave
         escaped = abs_z > ESCAPE_RADIUS
-        flat_iterations[remaining[escaped]], flat_last_abs_z[remaining[escaped]] = n, abs_z[escaped]
+        escaped_places = remaining[escaped]  # the places in the picture of the pixels that just escaped
+        flat_iterations[escaped_places], flat_last_abs_z[escaped_places] = n, abs_z[escaped]
         z, c, remaining = z[~escaped], c[~escaped], remaining[~escaped]
+        # ::endcode The escaped pixels leave
         yield n / max_iter
 # ::endcode
 
 
 r"""::md NumPy in short
-* *The easiest gain.* No compiler, no other language: the loop over the pixels runs inside NumPy, in C.
-* *Its limits.* Each line builds whole new arrays, and it uses one core.
+* *What it is.* The same computation, written as operations on whole arrays. One line of Python computes one
+  iteration for all the pixels at once.
+* *Why it is faster.* The loop over the pixels runs inside NumPy, in optimized C. Nothing to compile, no other
+  language to learn: it is the easiest gain.
+* *Its limits.* Each line builds whole new arrays in memory, and it uses one core. A compiled loop keeps a pixel's
+  numbers in the processor.
+* *Try the desktop.* Run `uvx mandelbench`: NumPy is about twice as fast there. In a browser, it is compiled to
+  WebAssembly.
+"""
+
+
+r"""::md NumPy in short, in the app
+* *What it is.* The same computation, written as operations on whole arrays. One line of Python computes one
+  iteration for all the pixels at once.
+* *Why it is faster.* The loop over the pixels runs inside NumPy, in optimized C. Nothing to compile, no other
+  language to learn: it is the easiest gain.
+* *Its limits.* Each line builds whole new arrays in memory, and it uses one core. A compiled loop keeps a pixel's
+  numbers in the processor.
+* *Try a browser.* The same program runs there, and NumPy is about half as fast: it is compiled to WebAssembly.
 """
 
 
 r"""::md Cpp
-A small C++ function is compiled into a library, and made available to Python with
-[ctypes](https://docs.python.org/3/library/ctypes.html), from Python's standard library. Python then calls it as
-any function.
-
-In a browser, the same function is compiled to [WebAssembly](https://webassembly.org).
-
 > [!TIP]
 > The C++ stays small: a few dozen lines, no library, no interface. It fills two arrays, and Python does the rest.
 
-*The C++ file.* The same two loops as in plain Python:
+##### **The C++ function**
+The same two loops as plain Python, in `mandel_kernel.cpp`. C++ has complex numbers, but this
+loop writes z as x and y, and compares |z| with 16 without a square root: the fewest operations per iteration.
 
-![[mandel_kernel.cpp]]
+![[mandel_kernel.cpp#One pixel at a time]]
 
-*The call.* Python passes the addresses of two NumPy arrays. The C++ writes into them directly, with no copy.
+##### **The call**
+Python passes the addresses of two NumPy arrays. The C++ writes into them directly, with no copy.
 
 ![[#Cpp#code]]
 
-*Why is it only a few times faster than NumPy?* The C++ computes one pixel at a time, and each iteration needs
-the result of the one before: the core waits for each multiplication. NumPy works on many independent pixels at
-once, and the core overlaps them. The C++ takes the lead on all the cores: the next step.
+##### **The compilation**
+At its first run, the demo compiles the file with `c++`, or with MSVC on Windows. In a browser,
+`build_wasm.sh` compiled it beforehand.
 
-*Try 64 in the band: the C++ gets faster.*
+![[#Compile]]
+
+*A real project* would use [pybind11](https://github.com/pybind/pybind11) or
+[nanobind](https://nanobind.readthedocs.io) for a typed API.
+
+##### **Why 64 iterations are faster**
+Try 64 in the band under the tracks: the C++ gets faster.
 * *A pixel is a chain.* Each iteration needs the result of the one before: a loop-carried dependency. The core does
   them one at a time, though it could run several operations per clock tick.
 * *A core runs ahead.* It looks at the next few hundred instructions, and runs those that are ready:
   [out-of-order execution](https://en.wikipedia.org/wiki/Out-of-order_execution). To look past the end of a pixel,
-  it guesses how the loop's test will turn out:
-  [branch prediction](https://en.wikipedia.org/wiki/Branch_predictor).
+  it guesses how the loop's test will turn out: [branch prediction](https://en.wikipedia.org/wiki/Branch_predictor).
+  Together, they make [speculative execution](https://en.wikipedia.org/wiki/Speculative_execution).
 * *Two pixels are independent.* With 64 iterations per pixel, the core reaches the next pixel while this one still
   computes: two chains advance at once. With 4096, it finds only the same pixel ahead, and it waits.
 
 This is [instruction-level parallelism](https://en.wikipedia.org/wiki/Instruction-level_parallelism). NumPy, the
 threads and the GPU feed on the same thing: independent pixels.
 
-*The compilation.* At its first run, the demo compiles the file with `c++`, or with MSVC on Windows. In a
-browser, `build_wasm.sh` compiled it beforehand.
-
-![[#Compile]]
+##### **Next**
+[[threads|C++ N threads]] runs the same function on all your CPU's cores.
 ::code
 """
 def cpp_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> Progress:
@@ -381,32 +531,41 @@ def cpp_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> P
 
 
 r"""::md Cpp in short
-* *Fast, on one core.* A compiled loop. It uses one thread, unless you write more.
-* *In a browser, it is WebAssembly*, close to its desktop speed on a loop like this one.
-* *It still waits.* Each iteration needs the one before. Try 64 in the band.
+* *What it is.* The same two loops, in a small C++ function, compiled once before it runs. Python calls it like
+  any function (via [`ctypes`](https://docs.python.org/3/library/ctypes.html)).
+* *Why it is fast.* The compiler turns the loop into machine code, which works on plain numbers in the processor's
+  registers: no interpreter, no objects. In a browser, the C++ is compiled to [WebAssembly](https://webassembly.org),
+  which runs at near native speed: within 15% of the desktop.
+* *Its limit: one core, and a chain.* Each iteration needs the result of the one before, so the core waits. That
+  is why it is only a few times faster than NumPy.
+* *Try 64 iterations, in the band under the tracks.* This strategy gets faster: thanks to
+  [speculative execution](https://en.wikipedia.org/wiki/Speculative_execution), the CPU core starts the next pixel
+  while this one still computes.
 """
 
 
 r"""::md Threads
-The C++ function of the previous step fills a *band* of pixel rows. Several threads fill different bands at the same
-time.
+##### **The same C++ function, on all the cores**
+Python starts a pool of threads, one per core. Each thread calls the C++
+function on its own rows.
 
-> [!NOTE]
-> Threads do not speed up plain Python. In the standard build of Python, only one thread at a time runs Python
-> code: that lock is the [GIL](https://docs.python.org/3/glossary.html#term-global-interpreter-lock). But `ctypes`
-> releases it during a call to C++, so the calls truly run at once, one per core.
+##### **Why Python threads work here**
+`ctypes` releases the GIL during a call to the C++. While one thread is inside the
+C++, the others can call it too, so the C++ runs on all the cores at once. A loop written in Python would not: the
+GIL lets one thread run Python at a time.
 
-*The bands.* There are 4 bands per thread. The rows through the set are slow, and this way the threads share
-them.
-
-In a browser, this step runs in Web Workers instead.
+##### **Sharing the work fairly**
+Not all rows cost the same: a pixel inside the set runs all 4096 iterations, a pixel far
+outside escapes after a few. With one band per thread, the thread that gets the middle of the set would still work
+while the others wait. So the picture is cut into more strips than threads, 4 per thread, handed out one at a time:
+a thread that finishes takes the next strip, and they all end at about the same time.
 
 ![[#Threads#code]]
 ::code
 """
 def threads_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int, lanes: bool = False) -> Progress:
     """The same C++ on all the cores: each thread fills bands of rows.
-    lanes: with the C++ function that computes 8 pixels together (the step "C++, at its max")"""
+    lanes: with the C++ function that computes 8 pixels together (the step "C++ tuned")"""
     left, top, pixel_size = grid()
     rows = np.linspace(0, HEIGHT, 4 * NB_THREADS + 1).astype(int).tolist()  # 4 bands per thread: slow ones get shared
     fill = KERNEL.mandelbrot_lanes if lanes else KERNEL.mandelbrot
@@ -420,32 +579,43 @@ def threads_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int, 
 
 
 r"""::md Threads in short
-![[#Web Workers in short]]
+* *What it is.* The C++ strategy, running on all your CPU's cores. The picture is cut into strips of rows, and each
+  core fills some of them.
+* *Why it is faster.* The gain follows the number of cores, with some limits: sharing the work has a cost, and
+  energy-efficient cores, where a CPU has them, are slower.
+* *On the desktop: Python threads.* Each thread calls the C++ through `ctypes`, which releases the
+  [GIL](https://docs.python.org/3/glossary.html#term-global-interpreter-lock) during the call. So the calls run in
+  parallel, on all the cores.
+* *In a browser.* Web Workers can handle multithreading (about 20% slower).
 """
 
 
 r"""::md Web Workers
-The C++ function of the previous step fills a *band* of pixel rows. Several workers fill different bands at the same
-time.
+##### **The same C++ function, in Web Workers**
+A browser gives Python a single thread. Web Workers are the browser's
+threads: each has its own memory and its own copy of the WebAssembly module. The page starts one worker per core but
+one, and keeps that one core for Python and the interface.
 
-> [!NOTE]
-> In a browser, Python has one thread. The parallel work runs in
-> [Web Workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API): one per core but one. They
-> share no memory with the page.
+##### **Sharing the work fairly**
+Not all rows cost the same: a pixel inside the set runs all 4096 iterations, a pixel far
+outside escapes after a few. With one band per worker, the worker that gets the middle of the set would still work
+while the others wait. So the picture is cut into 4 strips per worker, and each worker takes every Nth strip, spread
+from the top of the picture to the bottom: each gets its share of the slow rows.
 
-*Each worker has its own copy of the C++*, compiled to WebAssembly. It fills its bands in its own memory, and
-sends them back as messages (`speed_web_workers.py`, `mandel_worker.js`).
-
-*The messages arrive between two frames*, and their rows land in the arrays.
-
-On the desktop, this step is a pool of Python threads instead.
+##### **Messages, not shared memory**
+Each worker fills its strips in its own memory, and sends them back as messages. They
+arrive between two frames, and their rows land in the arrays.
 
 ![[#Web Workers#code]]
+
+##### **A browser may hide your cores**
+The page asks the browser how many cores there are. Safari stops at 8, on a Mac
+with 14.
 ::code
 """
 def workers_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int, lanes: bool = False) -> Progress:
     """In a browser: the same C++ in Web Workers (speed_web_workers.py). The bands come back between two frames.
-    lanes: with the C++ function that computes 8 pixels together (the step "C++, at its max")"""
+    lanes: with the C++ function that computes 8 pixels together (the step "C++ tuned")"""
     left, top, pixel_size = grid()
     rows = np.linspace(0, HEIGHT, 4 * WORKERS.size + 1).astype(int).tolist()  # 4 bands per worker
     bands = list(zip(rows[:-1], rows[1:], strict=True))
@@ -456,73 +626,118 @@ def workers_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int, 
 
 
 r"""::md Web Workers in short
-* *The gain follows the cores*, a little under their number. Cores are not all equal, and sharing the work has a
-  cost.
-* *In a browser: Web Workers.* Each one is a thread with its own memory and its own copy of the C++. They answer
-  by messages.
+* *What it is.* The C++ strategy, running on all your CPU's cores. The picture is cut into strips of rows, and each
+  core fills some of them.
+* *Why it is faster.* The gain follows the number of cores, with some limits: sharing the work has a cost, and
+  energy-efficient cores, where a CPU has them, are slower.
+* *In a browser: Web Workers.* Python has one thread there. Each
+  [Web Worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) is a thread with its own memory
+  and its own copy of the C++. It communicates by messages.
+* *Try other browsers.* A browser may hide your number of cores, showing fewer than your machine actually has.
 """
 
 
+# Its Compiler Explorer link holds today's mandel_kernel.cpp (ARM64 clang -O3, one pane): remake it after a change
 r"""::md Max
-![[#Max in short]]
+##### **The C++ function**
+`mandelbrot_lanes()`, the second function of `mandel_kernel.cpp`. Same arguments, same results as
+the first one, but it computes 4 or 8 neighboring pixels together.
 
-*The C++ function.* `mandelbrot_lanes()`, the second function of the file:
+##### **What to look for**
+* `for (int k = 0; k < N; ++k)` runs over the N pixels of a group. Their chains don't depend on each other, so the
+  core works on one while it waits for another.
+* `x[k] = active ? new_x : x[k];` is a choice, not a branch: both values are computed, and an escaped pixel keeps
+  its value. With no jump inside the loop, the compiler can pack the N pixels into
+  [SIMD](https://en.algorithmica.org/hpc/simd/) instructions: 2 doubles at once with NEON or WebAssembly, 4 with
+  AVX2.
+* `if (!any_active)` ends the group when all its pixels have escaped.
 
-![[mandel_kernel.cpp]]
+![[mandel_kernel.cpp#Several pixels at once]]
 
-*The call.* The step of the previous card, with this function in place of the first one:
+##### **The call**
+It is the call of C++ N threads, with this function in place of the first one:
 
 ![[#Max#code]]
+
+##### **What the compiler made of it**
+On an Apple M4, clang turns the loop into NEON instructions (`fmla.2d`,
+`fcmge.2d`...): `.2d` means 2 doubles, so 8 pixels fill 4 registers. MSVC, the page's compiler on Windows, does not
+vectorize this loop at all. [See both functions in Compiler Explorer](https://godbolt.org/z/55a9r8Wac), compiled
+for ARM64: the simple one works on one double at a time, the tuned one on 2.
+
+##### **Explicit SIMD types**
+Written with clang and gcc's vector types, the loop gains a few percent more natively (4 to 8%
+on the M4), and much more in WebAssembly: ×4 on one core, in place of ×3. They are an extension MSVC does not have,
+so the page keeps plain C++.
 ::code
 """
 def max_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> Progress:
-    """C++ at its max: all the cores, and the C++ function that computes 8 pixels together"""
+    """The C++, tuned: all the cores, and the C++ function that computes several pixels together"""
     on_all_cores = workers_step if IN_BROWSER else threads_step
     yield from on_all_cores(iterations, last_abs_z, max_iter, lanes=True)
 # ::endcode
 
 
 r"""::md Max in short
-* *What it is.* The C++ again, on all the cores, with its loop written for the processor: 8 neighbor pixels advance
-  together, with no test inside the loop.
-* *Why it is faster.* One pixel is a chain: each iteration waits for the one before. Eight pixels are eight chains,
-  and a core runs them side by side. The compiler also packs them into SIMD instructions, which compute 2 or 4
-  numbers at once.
-* *The loop matters as much as the cores.* On one core, this loop alone runs about 3.6 times faster than the
-  C++ card's.
-* *Its price.* The 8 pixels go on until the last one escapes: some iterations are computed for nothing.
+* *The simple loop wastes CPU cycles.* Each iteration needs the result of the one before. So the core
+  [waits a few cycles](https://en.algorithmica.org/hpc/pipelining/) for each result, when it could start several
+  operations per cycle.
+* *Several pixels at once.* This loop computes 4 or 8 neighboring pixels together. Their chains don't depend on each
+  other, so the core fills its waits with the other pixels' work. The compiler can also pack them into
+  [SIMD](https://en.algorithmica.org/hpc/simd/) instructions: one instruction, several pixels.
+* *No branch per pixel.* An escaped pixel just stops counting: the loop avoids
+  [jumps](https://en.algorithmica.org/hpc/pipelining/branchless/) on purpose. This keeps it simple enough for the
+  compiler to optimize.
+* *1.5 to 3.7 times faster.* The number of cores and the math stay the same: only the loop's shape changes. The
+  processor and the compiler decide how much that gains.
+* *The price.* The code is a bit harder to read. And a group of pixels runs until its last pixel escapes: the pixels
+  that escaped earlier keep computing for nothing. Removing that waste would be one more speedup, among many.
 """
 
 
 r"""::md GPU
-The computation runs in a [fragment shader](https://thebookofshaders.com/01/), written in GLSL. A browser runs it
-through [WebGL](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API), the desktop through OpenGL: the same
-text for both. A GPU has thousands of small cores: it runs the shader once per pixel, on many pixels at once.
-
-The picture is computed entirely on the GPU. The shader writes its colors straight into a texture, and the
-interface shows that texture: the picture never comes back to Python.
+##### **A program per pixel**
+The loop becomes a small [GLSL](https://thebookofshaders.com/01/) program, a fragment shader,
+which the GPU runs once for each pixel, on thousands of pixels at once. Python sends the view's numbers (the corner,
+the pixel size, the limit), draws one triangle that covers the picture, and the GPU fills it. In a browser, Python
+reaches WebGL through Pyodide's bridge to JavaScript. On the desktop, it goes through PyOpenGL.
 
 > [!NOTE]
 > The shader computes in float32: WebGL has no 64-bit floats, and the desktop runs the same text. A few pixels
-> on the boundary differ from the other steps, and a deep zoom would need more precision.
+> on the boundary differ from the other strategies, and a deep zoom would need more precision.
 
-*How is it timed?*
-* A drawing call only queues the work, and returns at once. So the step reads one pixel back, which waits until the GPU
-  is done. The time includes that wait.
+##### **How is it timed?**
+* A drawing call only queues the work, and returns at once. So the strategy reads one pixel back, which waits until the
+  GPU is done. The time includes that wait.
 * Waiting costs about as much as one picture on a fast card, and one small picture leaves most of a GPU idle.
-  So the step draws many pictures side by side into one large texture, up to 64, then waits once, and divides.
+  So the strategy draws many pictures side by side into one large texture, up to 64, then waits once, and divides.
   Side by side, not one over the other: some GPUs skip a picture that the next one covers.
 * A browser's clock may tick every millisecond only, and a fast card draws 64 pictures in five of them. So a time
   is taken over a tenth of a second of such batches (`GPU_TIMING_SECONDS`).
 * A graphics card that was idle speeds up under load, after a second or so: its first pictures can take twice as
-  long as the next ones. So the step first computes pictures without timing them (`GPU_WARM_UP_SECONDS`). Then it
+  long as the next ones. So the strategy first computes pictures without timing them (`GPU_WARM_UP_SECONDS`). Then it
   goes on until half a second brings no better time (`GPU_MAX_SECONDS` at most), and keeps the best.
 
-*Why 4096 iterations in the benchmark?* A picture has fixed costs: the call, and the wait for the pixel. At 256
-iterations they take most of the time, and two GPUs look alike. Try it with the band under the cards: at a lower
+##### **Why 4096 iterations in the benchmark?**
+A picture has fixed costs: the call, and the wait for the pixel. At 256
+iterations they take most of the time, and two GPUs look alike. Try it with the band under the tracks: at a lower
 limit, the GPU's speed drops.
 
+##### **How close to the card's ceiling?**
+An RTX 4090 runs this loop at 1.5 T iterations per second: at least 15 T
+operations. With all its cores busy, it could do about 41 T. So the shader uses about 40% of the card. The rest is
+lost in two places: a pixel that escapes early waits for its neighbors, and the square root is slower than a
+multiplication.
+
 ![[#GPU#code]]
+
+##### **This only scratches the surface**
+WebGL, used here, draws pixels. Its successor,
+[WebGPU](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status), runs general GPU programs, and Chrome, Edge,
+Safari and Firefox now ship it (Firefox not yet on Linux). With it, a web page can run a language model with no
+server ([WebLLM](https://github.com/mlc-ai/web-llm), [Transformers.js](https://huggingface.co/blog/transformersjs-v4)),
+or even train a small network ([jax-js](https://jax-js.com)). PyTorch does not run in the browser yet: Python
+reaches the GPU through JavaScript, as this page does.
 ::code
 """
 def gpu_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> Progress:
@@ -535,30 +750,37 @@ def gpu_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> P
 
 
 r"""::md GPU in short
-* *Thousands of small cores.* The shader runs once per pixel, on many pixels at once.
-* *It needs large work.* A picture has a fixed cost: the call, and the wait for the answer. With few iterations,
-  that cost takes most of the time.
+* *What it is.* The same loop as a [GLSL shader](https://thebookofshaders.com/01/), run by
+  [WebGL](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API) in a browser, and by OpenGL on the desktop.
+  The picture stays on the GPU: the page shows the shader's texture.
+* *Why it is fast.* A GPU has thousands of small cores. It runs the shader once per pixel, on many pixels at once.
+* *It shines on heavy work.* Sending the work and waiting for the answer cost the same, however much the GPU
+  computes. At 4096 iterations, that cost is negligible. Try 64 in the band under the tracks: that cost takes most of
+  the time, and the GPU's speed multiplier drops.
 """
 
 
 r"""::md JavaScript
-The same two loops, written in plain JavaScript: no WebAssembly, no library. Python calls the function through
-[Pyodide](https://pyodide.org).
-
-> [!NOTE]
-> A browser compiles JavaScript while it runs: its JIT (just-in-time compiler) turns a hot loop into machine
-> code. Python has no such help here: Pyodide interprets it.
-
-*The JavaScript file.* The same two loops as in plain Python:
+##### **Plain JavaScript**
+No WebAssembly, no library: the browser's
+[JIT](https://en.wikipedia.org/wiki/Just-in-time_compilation) compiles this function while it runs. It is the C++
+loop, line for line. JavaScript has no complex numbers, so z is written as x and y, and |z| is compared without a
+square root.
 
 ![[mandel_loop.js]]
 
-*The call.* The function fills two typed arrays, and Python copies them into its NumPy arrays. The time includes
-that copy.
+##### **Why the JIT does well here**
+Every value in the loop is a number, and the arrays are typed arrays. Since the types
+never change, the JIT can compile the loop to machine code close to what a C++ compiler makes.
+
+##### **The call from Python**
+Pyodide lets Python call a JavaScript function like a Python one. The function fills two
+typed arrays, and Python copies them into its NumPy arrays. The time includes that copy.
 
 ![[#JavaScript#code]]
 
-*Each browser has its own JIT:* V8 in Chrome, SpiderMonkey in Firefox, JavaScriptCore in Safari.
+##### **Each browser has its own JIT**
+Chrome has V8, Firefox SpiderMonkey, and Safari JavaScriptCore. Try this page in another browser.
 ::code
 """
 def javascript_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: int) -> Progress:
@@ -572,9 +794,13 @@ def javascript_step(iterations: np.ndarray, last_abs_z: np.ndarray, max_iter: in
 
 
 r"""::md JavaScript in short
-* *As fast as the C++, here.* The browser's JIT compiles a hot loop to machine code while it runs.
+* *What it is.* The same two loops, written in plain JavaScript: no WebAssembly, no library. Python calls the
+  function through Pyodide.
+* *Why it is fast.* The browser's [JIT](https://en.wikipedia.org/wiki/Just-in-time_compilation) compiles a hot loop
+  to machine code while it runs. Here, it is as fast as the C++.
 * *Years of work.* Browsers have raced on JavaScript's speed since 2008. asm.js, then WebAssembly, came out of
   that race.
+* *Try it on battery.* Chrome's energy saver keeps the JIT in a slower tier: on a laptop, this strategy lost about 30%.
 """
 
 
@@ -699,16 +925,16 @@ class Step:
 def parallel_step() -> Step:
     """The C++ on all the cores: Web Workers in a browser, threads on the desktop"""
     if IN_BROWSER:
-        return Step(f"C++ {WORKERS.size} threads", workers_step, "Web Workers",
+        return Step(f"C++, {WORKERS.size} threads", workers_step, "Web Workers",
                     ["speed_web_workers.py", "mandel_worker.js"], needs_cpp=True,
                     own_time=lambda: float(WORKERS.job.seconds()))
-    return Step(f"C++ {NB_THREADS} threads", threads_step, "Threads", needs_cpp=True)
+    return Step(f"C++, {NB_THREADS} threads", threads_step, "Threads", needs_cpp=True)
 
 
 def max_cpp_step() -> Step:
-    """The C++ at its max: all the cores, and its loop written for the processor (mandelbrot_lanes)"""
+    """The C++, tuned: all the cores, and its loop written for the processor (mandelbrot_lanes)"""
     own_time = (lambda: float(WORKERS.job.seconds())) if IN_BROWSER else None
-    return Step("C++, at its max", max_step, "Max", needs_cpp=True, own_time=own_time)
+    return Step("C++ tuned", max_step, "Max", needs_cpp=True, own_time=own_time)
 
 
 def python_sample(result: "Result", max_iter: int) -> Progress:
@@ -753,7 +979,7 @@ def step_lack(step: Step) -> Lack | None:
     if step.needs_cpp and KERNEL is None:
         return Lack("No C++", KERNEL_ERROR.splitlines()[0])
     if step.on_gpu and GPU_ERROR:
-        return Lack("No GPU step", GPU_ERROR)
+        return Lack("No GPU", GPU_ERROR)
     return None
 
 
@@ -788,7 +1014,6 @@ class Race:
 
     def __init__(self, play_max_iter: int | None = None) -> None:
         self.play_max_iter = play_max_iter  # a play: the limit of all its steps. None: the benchmark
-        self.python_waits = False  # plain Python, the last step, does not start: the welcome page is on (see gui)
         self.start()
 
     def max_iter(self, i: int) -> int:
@@ -816,8 +1041,8 @@ class Race:
         return self.waiting[0] if self.waiting else None
 
     def is_computing(self) -> bool:
-        """It has work for the next frame: a step to run, which is not plain Python held back"""
-        return self.sample is not None or (bool(self.waiting) and not (self.python_waits and self.waiting[0] == PYTHON))
+        """It has work for the next frame: a step to run"""
+        return self.sample is not None or bool(self.waiting)
 
     def has_every_figure(self) -> bool:
         """Every step has its speed, plain Python at least from its sample: only its full run may be left"""
@@ -941,17 +1166,19 @@ SHARED_SPEED = {"Python": "python_speed", "NumPy": "numpy_speed", "JavaScript": 
 
 @dataclass
 class RunsLook:
-    """How the shared runs are shown: the plot's kind, the filters that the plot and the table share, and the run
-    picked in the table"""
-    lines: bool = False  # the plot draws a line per machine. Else a dot per machine and per step
+    """How the shared runs are shown: the view, the plot's kind, the filters that the views share, and the run picked
+    in the table"""
+    view: int = ALL_RUNS_VIEW  # in COMPARE_VIEWS: the dots of every run first
+    hovered_id: int | None = None  # the run under the mouse in the table, at the last frame: the plot draws it faintly
+    kind: int = AS_DOTS  # the plot's kind, in PLOT_KINDS
     linear: bool = False  # the plot's scale. Log at the start: the speeds span six decades
     search: str = ""  # the runs to show: those whose machine or tag holds this text ("": all of them)
     device: int = 0  # in DEVICE_FILTERS
     runs_in: str = ""  # a browser's name, or "Desktop Python" ("": all of them)
     system: str = ""  # "": all of them
     picked_id: int | None = None
-    sort_step: int | None = None  # the two-line table: the step whose speed sorts it (None: the newest run first)
-    fastest_first: bool = True  # the two-line table: the order of a sort
+    sort_step: int | None = None  # the table: the step whose speed sorts it (None: the newest run first)
+    fastest_first: bool = True  # the table: the order of a sort
 
     def shows(self, run: speed_runs.Run) -> bool:
         """This run passes the filters"""
@@ -978,59 +1205,182 @@ def own_run() -> dict[str, Any] | None:
 
 
 # ======================================================================================================================
-#    The GUI. Home: a title, the steps as cards, a band of controls, and the comparison with other machines.
-#    A page to read covers home: the text of a step with its code, About, or the demo's files.
+#    The GUI. Four places: Benchmark (the title, the steps' rows and their band, with the comparison beside them on
+#    a wide window), Compare, Code (the demo's files) and About. A step's page covers the rows.
 # ======================================================================================================================
 TITLE_LINES = ["How fast can Python", "and your computer be?"]  # the title, as a narrow window shows it
 TITLE = " ".join(TITLE_LINES)
 SUBTITLE = "An impromptu benchmark"
 ROUGHLY = "\u2248"  # before a figure that compares with a speed of Python not final yet. A "~" reads as a minus when small
 THIN_SPACE = "\u2009"  # between the thousands of a count
-CODE_LABEL = f"{icons_fontawesome_6.ICON_FA_CODE}  Code"  # the button that opens the demo's files
 PLAYGROUND_URL = "https://imgui-bundle.pages.dev/playground/?demo=python_speed"
+ARTICLE_URL = "https://codeballads.studio/"  # the article about the first runs, linked from About: its page, once known
 GITHUB_URL = ("https://github.com/pthom/imgui_bundle/tree/main/bindings/imgui_bundle/demos_python/playground/"
               "examples/explorables/python_speed")
 SOURCES = sorted((path.name for path in HERE.iterdir() if path.suffix in (".py", ".cpp", ".js", ".sh")),
                  key=lambda name: (name != "python_speed.py", name))  # the files of the demo, this one first
 
 
-@dataclass
-class Reading:
-    """The page to read that covers the window: the text of a step with its code, About, or one of the demo's
-    files. None of them: home, the cards with the comparison."""
-    step: int | None = None  # the step whose text shows (None: another page, or home)
-    file: str = ""  # the file shown ("": none)
-    about: bool = False
-    welcome: bool = False  # About, as the page shows it at its start: the benchmark runs behind it
-    just_opened: bool = False  # it changed since the last frame: it shows from its top
-
-    def open(self, step: int | None = None, file: str = "", about: bool = False) -> None:
-        self.step, self.file, self.about, self.welcome, self.just_opened = step, file, about, False, True
-
-    def close(self) -> None:
-        """Back to home"""
-        self.open()
-
-    def is_open(self) -> bool:
-        return self.step is not None or bool(self.file) or self.about
+# The page's places, with their icons: the bar at the bottom of a narrow window switches them, or the rail of a wide one
+PLACES = [("Benchmark", icons_fontawesome_6.ICON_FA_CHART_SIMPLE), ("Compare", icons_fontawesome_6.ICON_FA_CHART_LINE),
+          ("Code", icons_fontawesome_6.ICON_FA_CODE), ("About", icons_fontawesome_6.ICON_FA_CIRCLE_INFO)]
+BENCHMARK_PLACE, COMPARE_PLACE, CODE_PLACE, ABOUT_PLACE = range(len(PLACES))
 
 
 @dataclass
-class CardTurn:
-    """The card that is turned over, or on its way. It left its place among the cards: a window of its own shows it,
-    over them."""
-    step: int
-    turned: float = 0.0  # how far: from 0, its front in its place, to 1, its back in the place of a turned card
-    turns_back: bool = False  # on its way back to its place
+class Navigation:
+    """Where the visitor is: one of the PLACES. On Benchmark, a step's page may cover the cards: the text of a step,
+    with its code."""
+    place: int = BENCHMARK_PLACE
+    step: int | None = None  # on Benchmark: the step whose page covers the cards (None: the cards)
+    file: str = SOURCES[0]  # the file that Code shows
+    just_opened: bool = False  # it changed since the last frame: the page shows from its top
+    in_history: bool = False  # a place and a page go into the browser's history: its Back button returns to them
+    card_in_history: bool = False  # the history's last entry is an open card's: Back closes the card
+    pops_to_ignore: int = 0  # the page's own steps back in the history (a card closed in the page): nothing to show
+
+    def go(self, place: int, step: int | None = None) -> None:
+        """To a place, or a step's page, into the history with its address: in place of an open card's entry, which
+        it closes"""
+        self.show(place, step)
+        if self.in_history:
+            from js import window  # type: ignore[import-not-found]
+            add = window.history.replaceState if self.card_in_history else window.history.pushState
+            add(f"{place} {step}", "", address_of(place, step))
+            self.card_in_history = False
+
+    def card_opened(self) -> None:
+        """A card opens: an entry in the history, which Back pops to close it, and not to leave the page"""
+        if self.in_history:
+            from js import window  # type: ignore[import-not-found]
+            window.history.pushState(f"{self.place} {self.step} card", "")
+            self.card_in_history = True
+
+    def card_closed(self) -> None:
+        """A card closed in the page (Close, its ×, the veil, Esc): its entry leaves the history"""
+        if self.card_in_history:
+            from js import window  # type: ignore[import-not-found]
+            self.card_in_history = False
+            self.pops_to_ignore += 1
+            window.history.back()
+
+    def show(self, place: int, step: int | None = None) -> None:
+        self.place, self.step, self.just_opened = place, step, True
 
 
 Box = tuple[ImVec2, ImVec2]  # a rectangle of the screen: its top left corner, and its bottom right one
-READING = Reading(about=True, welcome=True)
-TURN: CardTurn | None = None  # None: every card shows its front
-draw_seconds = 0.0  # the time to draw the page, averaged over the last frames
-band_height = 0.0  # the band's height at the last frame: the cards get the rest
-card_boxes: dict[int, Box] = {}  # the cards' frames at this frame
-card_look: "CardLook | None" = None  # and what the cards share, at this frame (None: no card drawn yet)
+NAV = Navigation()
+
+# In an address, a strategy's page (?page=numpy), by its section, and a view (?view=compare), by its place
+PAGE_NAMES = {"Python": "python", "NumPy": "numpy", "JavaScript": "javascript", "Cpp": "cpp", "Web Workers": "threads",
+              "Threads": "threads", "Max": "tuned", "GPU": "gpu"}
+VIEW_NAMES = {BENCHMARK_PLACE: "benchmark", COMPARE_PLACE: "compare", CODE_PLACE: "code", ABOUT_PLACE: "about"}
+
+
+def place_named(name: str) -> tuple[int, int | None] | None:
+    """The place and the step's page of this name (numpy, compare), or None"""
+    for i, step in enumerate(STEPS):
+        if PAGE_NAMES[step.section] == name:
+            return BENCHMARK_PLACE, i
+    for place, view in VIEW_NAMES.items():
+        if view == name:
+            return place, None
+    return None
+
+
+def place_asked(query: str) -> tuple[int, int | None] | None:
+    """The place and the step's page that an address's query asks for (?page=numpy, ?view=compare), or None"""
+    asked = dict(parse_qsl(query.lstrip("?")))
+    return place_named(asked.get("page", "")) or place_named(asked.get("view", ""))
+
+
+def address_of(place: int, step: int | None) -> str:
+    """The visitor's address for a place or a step's page: its other parameters kept (?demo=, ?auto=). Its path is
+    the visitor's, also behind a <base href> (codeballads.studio/mandelbench/)."""
+    from js import window  # type: ignore[import-not-found]
+    kept = [(key, value) for key, value in parse_qsl(str(window.location.search).lstrip("?"))
+            if key not in ("page", "view")]
+    if step is not None:
+        kept.append(("page", PAGE_NAMES[STEPS[step].section]))
+    elif place != BENCHMARK_PLACE:
+        kept.append(("view", VIEW_NAMES[place]))
+    return str(window.location.pathname) + (f"?{urlencode(kept)}" if kept else "")
+
+
+def open_page_link(name: str) -> None:
+    """A link to a page in a text, a wikilink: [[numpy|NumPy]] opens that strategy's page here, [[compare|Compare]]
+    a view, [[mandel_kernel.cpp]] that file in Code. (Not a markdown link: a callback of ours for those would take
+    from the web links the browser's own tap handler, without which Safari blocks their new tab.)"""
+    global SHORT_NOTE
+    if name in SOURCES:
+        NAV.file = name
+        if NAV.place != CODE_PLACE:
+            NAV.go(CODE_PLACE)
+        return
+    asked = place_named(name)
+    if asked is not None:
+        SHORT_NOTE = None  # a card's link: the page takes the card's place
+        NAV.go(*asked)
+
+
+def follow_browser_history() -> None:
+    """On the page of its own, in a browser: the browser's Back and Forward buttons move between the places and the
+    steps' pages that the visitor went to. Not in the playground: the demo runs inside the playground's own page."""
+    from js import window  # type: ignore[import-not-found]
+    from pyodide.ffi import create_proxy  # type: ignore[import-not-found]
+    if "/playground/" in str(window.location.pathname):
+        return
+
+    def went_back_or_forward(event: Any) -> None:
+        global OPENING
+        hello_imgui.request_refresh()
+        if NAV.pops_to_ignore:  # the page stepped back itself, for a card closed in the page
+            NAV.pops_to_ignore -= 1
+            return
+        if NAV.card_in_history:  # Back, while a card was open: it closes, and the page stays
+            NAV.card_in_history = False
+            close_short_note(from_history=True)
+            OPENING = None  # a card on its way to its strategy's page stops there
+            return
+        place, step = str(event.state or f"{BENCHMARK_PLACE} None").split()[:2]  # a card's entry: its place
+        NAV.show(int(place), None if step == "None" else int(step))
+        OPENING = None  # a row on its way to its page stops there
+
+    # The page's first entry: the benchmark. A page asked by the address goes over it: Back returns to the tracks
+    window.history.replaceState(f"{BENCHMARK_PLACE} None", "", address_of(BENCHMARK_PLACE, None))
+    window.addEventListener("popstate", create_proxy(went_back_or_forward))
+    NAV.in_history = True
+
+
+if IN_BROWSER:
+    from js import window as _window  # type: ignore[import-not-found]
+    asked_by_address = place_asked(str(_window.location.search))  # read before the history's first entry drops it
+    follow_browser_history()
+    if asked_by_address is not None:
+        NAV.go(*asked_by_address)
+draw_seconds = 0.0  # the time to draw the page, averaged over the last frames drawn while the page did not idle
+idles_by_default: bool | None = None  # whether the page idles when nothing moves, as its runner was set (None: unknown)
+place_box: Box | None = None  # the room of the current place, at this frame: a step's page fills it
+
+
+@dataclass
+class Opening:
+    """A tapped row that grows into its step's page, then the page's content that fades in"""
+    step: int
+    row: Box  # where the row was
+    since: float  # when it was tapped (imgui.get_time())
+
+    def grown(self) -> float:
+        """How far the row has grown, from 0 to 1"""
+        return min(1.0, (imgui.get_time() - self.since) / GROW_SECONDS)
+
+    def shown(self) -> float:
+        """How far the page's content has faded in, from 0 to 1"""
+        return float(np.clip((imgui.get_time() - self.since - GROW_SECONDS) / FADE_SECONDS, 0.0, 1.0))
+
+
+OPENING: Opening | None = None  # None: no row is opening
+band_height = 0.0  # the band's height at the last frame: the rows get the rest
 
 
 def seconds_text(seconds: float) -> str:
@@ -1086,10 +1436,9 @@ def dimmed_text(text: str) -> None:
     imgui.pop_style_color()
 
 
-def info_mark() -> None:
-    """An (i) on a disc: on a card's front, the sign that the card holds more. The whole card takes the click."""
+def info_badge() -> None:
+    """An (i) on a disc, BADGE_EM wide, centered on the last item"""
     diameter = em_size(BADGE_EM)
-    imgui.dummy(ImVec2(diameter, diameter))
     draw, center = imgui.get_window_draw_list(), (imgui.get_item_rect_min() + imgui.get_item_rect_max()) * 0.5
     white = imgui.get_color_u32((1.0, 1.0, 1.0, 1.0))
     draw.add_circle_filled(center, diameter / 2, imgui.get_color_u32(ACCENT))
@@ -1098,12 +1447,35 @@ def info_mark() -> None:
                          (center.x + 0.075 * diameter, center.y + 0.3 * diameter), white, 0.075 * diameter)
 
 
-def accent_button(label: str) -> bool:
+def info_mark() -> None:
+    """An (i) on a disc: on a card's front, the sign that the card holds more. The whole card takes the click."""
+    imgui.dummy(ImVec2(em_size(BADGE_EM), em_size(BADGE_EM)))
+    info_badge()
+
+
+def band_help_width(wide: bool) -> float:
+    """The width of the band's (i) in its row: a thumb's on a phone"""
+    return max(imgui.get_frame_height(), em_size(BADGE_EM) if wide else BAR_TAP_HEIGHT_PX)
+
+
+def band_help_mark(wide: bool) -> bool:
+    """The band's (i), as "What's this?"'s: a button of its own, as tall as the band's row in the layout, but a
+    thumb's size to tap on a phone (it reaches into the band's margins). Whether it was tapped."""
+    side = band_help_width(wide)
+    imgui.dummy(ImVec2(side, imgui.get_frame_height()))
+    center = (imgui.get_item_rect_min() + imgui.get_item_rect_max()) * 0.5
+    half = ImVec2(side, side) * 0.5
+    clicked = area_button("the band's help", center - half, center + half)
+    info_badge()
+    return clicked
+
+
+def accent_button(label: str, size: ImVec2 | None = None) -> bool:
     """A button in the accent color, with white text"""
     for col in (imgui.Col_.button, imgui.Col_.button_hovered, imgui.Col_.button_active):
         imgui.push_style_color(col, ACCENT)
     imgui.push_style_color(imgui.Col_.text, (1.0, 1.0, 1.0, 1.0))
-    clicked = imgui.button(label)
+    clicked = imgui.button(label, size if size is not None else ImVec2(0, 0))
     imgui.pop_style_color(4)
     return clicked
 
@@ -1116,34 +1488,109 @@ def accent_switch(str_id: str, current: int, labels: list[str]) -> tuple[bool, i
         return imgui_kit.segmented_switch(str_id, current, labels)
 
 
-def nav_buttons() -> None:
-    """The two pages that no card opens: About, and the demo's files"""
-    if imgui.button("About"):
-        READING.open(about=True)
-    imgui.same_line()
-    if imgui.button(CODE_LABEL):
-        READING.open(file=SOURCES[0])
+@cache
+def hex_color(color: str) -> ImVec4:
+    """A color written "#rrggbb", opaque. The same object for the same text: not to be changed."""
+    red, green, blue = (int(color[k:k + 2], 16) / 255 for k in (1, 3, 5))
+    return ImVec4(red, green, blue, 1.0)
 
 
-def title(nav_beside: bool) -> None:
-    """The title and the subtitle. A window too narrow for the title in a large font shows it on two lines.
-    nav_beside: About and Code at the right of the title's line, on a wide window (a narrow one has them in the band)."""
-    style, available = imgui.get_style(), imgui.get_content_region_avail().x
-    nav_width = (imgui.calc_text_size("About").x + imgui.calc_text_size(CODE_LABEL).x + 4 * style.frame_padding.x
-                 + style.item_spacing.x)
-    room = available - (nav_width + em_size(1) if nav_beside else 0)
+def tuned_theme() -> None:
+    """The page's one theme: Dear ImGui Bundle's dark one, with THEME_COLORS. The pictures shine on a dark ground."""
+    tweaked_theme = hello_imgui.get_runner_params().imgui_window_params.tweaked_theme
+    tweaked_theme.theme = hello_imgui.ImGuiTheme_.darcula_darker
+    hello_imgui.apply_tweaked_theme(tweaked_theme)
+    style = imgui.get_style()
+    for name, color in THEME_COLORS.items():
+        style.set_color_(getattr(imgui.Col_, name), hex_color(color))
+
+
+def place_button(k: int, top_left: ImVec2, size: ImVec2) -> None:
+    """A place in the bar or the rail, in this box: its icon on a pill when it is the current place, its name under
+    it. A tap goes there. Tapped again, Benchmark closes a step's page, or the card over its tracks."""
+    global SHORT_NOTE
+    name, icon = PLACES[k]
+    if area_button(f"place {name}", top_left, top_left + size):
+        if SHORT_NOTE is not None and NAV.place == k:  # the card over this place's tracks closes, and that is all
+            close_short_note()
+        else:
+            SHORT_NOTE = None
+            NAV.go(k)
+    is_current = NAV.place == k
+    draw = imgui.get_window_draw_list()
+    ink = imgui.get_color_u32(imgui.Col_.text if is_current else imgui.Col_.text_disabled)
+    icon_font, label_font = em_size(NAV_ICON_FONT), em_size(NAV_LABEL_FONT)
+    pill = ImVec2(em_size(NAV_PILL_EM[0]), em_size(NAV_PILL_EM[1]))
+    gap = em_size(0.25)
+    pill_top = top_left.y + (size.y - pill.y - gap - label_font) / 2
+    pill_left = top_left.x + (size.x - pill.x) / 2
+    if is_current:
+        draw.add_rect_filled(ImVec2(pill_left, pill_top), ImVec2(pill_left + pill.x, pill_top + pill.y),
+                             imgui.get_color_u32(hex_color(ACCENT_SOFT)), pill.y / 2)
+    icon_top, label_top = pill_top + (pill.y - icon_font) / 2, pill_top + pill.y + gap
+    for text, font_size, top in ((icon, icon_font, icon_top), (name, label_font, label_top)):
+        imgui.push_font(None, font_size)
+        width = imgui.calc_text_size(text).x
+        draw.add_text(imgui.get_font(), font_size, ImVec2(top_left.x + (size.x - width) / 2, top), ink, text)
+        imgui.pop_font()
+
+
+@contextmanager
+def nav_window(str_id: str, top_left: ImVec2, size: ImVec2) -> Iterator[None]:
+    """A window of its own, over the page, for the bar or the rail: on their ground, without padding"""
+    imgui.set_next_window_pos(top_left)
+    imgui.set_next_window_size(size)
+    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(0, 0))
+    imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
+    imgui.push_style_var(imgui.StyleVar_.window_rounding, 0.0)
+    imgui.push_style_color(imgui.Col_.window_bg, hex_color(NAV_BG))
+    flags = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
+             | imgui.WindowFlags_.no_focus_on_appearing | imgui.WindowFlags_.no_nav
+             | imgui.WindowFlags_.no_scroll_with_mouse)
+    imgui.begin(str_id, None, flags)
+    imgui.pop_style_color()
+    imgui.pop_style_var(3)
+    try:
+        yield
+    finally:
+        imgui.end()
+
+
+def nav_bar(page: Box) -> None:
+    """The bar at the bottom of a narrow page: the places side by side, a line above them"""
+    height = em_size(NAV_BAR_EM)
+    top_left = ImVec2(page[0].x, page[1].y - height)
+    with nav_window("##places bar", top_left, ImVec2(page[1].x - page[0].x, height)):
+        width = (page[1].x - page[0].x) / len(PLACES)
+        for k in range(len(PLACES)):
+            place_button(k, top_left + ImVec2(k * width, 0), ImVec2(width, height))
+        imgui.get_window_draw_list().add_line(top_left, ImVec2(page[1].x, top_left.y),
+                                              imgui.get_color_u32(imgui.Col_.border))
+
+
+def nav_rail(page: Box) -> None:
+    """The rail at the left of a wide page: the places one under the other, from its top, a line at its right"""
+    width = em_size(RAIL_EM)
+    with nav_window("##places rail", page[0], ImVec2(width, page[1].y - page[0].y)):
+        height, top = em_size(NAV_BAR_EM), em_size(1)
+        for k in range(len(PLACES)):
+            place_button(k, page[0] + ImVec2(0, top + k * height), ImVec2(width, height))
+        imgui.get_window_draw_list().add_line(ImVec2(page[0].x + width - 1, page[0].y),
+                                              ImVec2(page[0].x + width - 1, page[1].y),
+                                              imgui.get_color_u32(imgui.Col_.border))
+
+
+def title(compact: bool) -> None:
+    """The title and the subtitle. A window too narrow for the title in a large font shows it on two lines. The
+    compact page has it smaller."""
+    room = imgui.get_content_region_avail().x
 
     def fit(text: str) -> float:  # the font that fills the room with this text, in multiples of the text's font
         return room / imgui.calc_text_size(text).x
 
-    if nav_beside:
-        start = imgui.get_cursor_pos()
-        imgui.set_cursor_pos_x(start.x + available - nav_width)
-        nav_buttons()
-        imgui.set_cursor_pos(start)
     on_one_line = fit(TITLE) >= NARROW_TITLE_FONT
     lines = [TITLE] if on_one_line else TITLE_LINES
-    largest = TITLE_FONT if on_one_line else NARROW_TITLE_FONT
+    largest = (TITLE_FONT if on_one_line else NARROW_TITLE_FONT) * (COMPACT_TITLE_SHARE if compact else 1.0)
     imgui.push_font(None, imgui.get_font_size() * min([largest] + [fit(line) for line in lines]))
     for line in lines:
         imgui.text(line)
@@ -1160,21 +1607,6 @@ def progress_bar(top_left: ImVec2, width: float, progress: float) -> None:
                          imgui.get_color_u32((0.0, 0.0, 0.0, 0.5)))
     draw.add_rect_filled((top_left.x, bottom - thickness), (top_left.x + width * progress, bottom),
                          imgui.get_color_u32(ACCENT))
-
-
-def speedup_font(width: Any) -> Any:
-    """The size of the speedup on a card whose picture has this width (a number, or an array of them), in multiples
-    of the text's: large, as far as the card allows"""
-    return np.clip(width / em_size(4.5), 1.3, SPEEDUP_FONT)
-
-
-@dataclass
-class CardLook:
-    """What the cards share: the size of their pictures, and the wordings that fit under one"""
-    width: float  # of a picture
-    name_font: float  # the names' font, in em: smaller when the longest name is wider than a picture
-    speed_unit: str  # after a speed: the first of SPEED_UNITS that fits
-    play_unit: str | None  # during a play, the unit of the speed on its line. None: no room for the speed
 
 
 def card_figures(race: Race, i: int, speed_unit: str) -> tuple[str, str]:
@@ -1195,93 +1627,276 @@ def card_figures(race: Race, i: int, speed_unit: str) -> tuple[str, str]:
     return "...", "Waiting"
 
 
-def play_text(play: Race, i: int, look: CardLook) -> str:
-    """A card's line during a play: at the play's limit, the step's speedup, and its speed where the card has room"""
-    speedup, speed = card_figures(play, i, look.play_unit or "")
-    with_speed = look.play_unit and play.speed(i)
-    return f"at {play.play_max_iter}: {speedup}" + (f", {speed}" if with_speed else "")
+def play_text(play: Race, i: int) -> str:
+    """A row's line during a play: at the play's limit, the step's gain and its speed"""
+    speedup, speed = card_figures(play, i, "iter/s")
+    return f"at {play.play_max_iter}: {speedup}" + (f", {speed}" if play.speed(i) else "")
 
 
-def speedup_line(text: str, i: int, look: CardLook, alpha: float) -> None:
-    """A card's speedup, in a large font, the story of the demo. At its right end, an (i): the card holds more,
-    on its back. The speedup is drawn smaller where the two are wider than the picture."""
-    font = em_size(float(speedup_font(look.width)))
+bars_since: dict[tuple[int, float], float] = {}  # per step and speed: when its bar started growing to it
+
+
+def gain(i: int) -> float | None:
+    """A step's gain over plain Python in the benchmark, once its run has ended: the length of its bar"""
+    speed, python_speed = BENCHMARK.speed(i), BENCHMARK.speed(PYTHON) or Race.python_speed_so_far
+    if i in BENCHMARK.waiting or not speed or not python_speed:
+        return None
+    return speed / python_speed
+
+
+def bar_share(i: int) -> float:
+    """The length of a step's bar, as a share of its track: its gain on the log scale of GAINS. It grows to that
+    length when the step's run ends. No gain yet: a stub."""
+    value, speed = gain(i), BENCHMARK.speed(i)
+    if not value or not speed:
+        return GAIN_STUB
+    low, high = (math.log10(g) for g in GAINS)
+    share = min(1.0, max(GAIN_STUB, (math.log10(value) - low) / (high - low)))
+    since = bars_since.setdefault((i, speed), imgui.get_time())
+    grown = 1.0 if hello_imgui.prefers_reduced_motion() else min(1.0, (imgui.get_time() - since) / GAIN_GROW_SECONDS)
+    if grown < 1:
+        hello_imgui.request_refresh()  # its frames follow each other at once: no idling meanwhile
+    return GAIN_STUB + (share - GAIN_STUB) * eased(grown)
+
+
+@dataclass
+class RowLook:
+    """What the rows share at this frame: their height, the width of their pictures, and their gains' font"""
+    height: float
+    picture_width: float
+    gain_font: float  # in pixels
+    gain_width: float  # the gains' column, at the right of a row
+    gap: float  # between two rows, in pixels
+    compact: bool  # each row on one line: its name and its speed, then its bar
+
+    def track(self, left: float, width: float) -> tuple[float, float]:
+        """In a row at this left and of this width: where its texts and its bar start, and where they end"""
+        pad = em_size(ROW_PAD_EM)
+        return left + 2 * pad + self.picture_width, left + width - 2 * pad - self.gain_width
+
+
+def row_look(width: float, height: float, compact: bool) -> RowLook:
+    """The rows' look, for all of them to fit in this room: as high as it allows, from ROW_MIN_EM to ROW_MAX_EM.
+    Compact: from COMPACT_ROW_EM to ROW_MIN_EM, and where even these do not fit, the last row in view is cut at its
+    middle: a half row reads as "more below"."""
+    pad, n = em_size(ROW_PAD_EM), len(STEPS)
+    gap = COMPACT_GAP_PX if compact else em_size(ROW_GAP_EM)
+    lowest, highest = (em_size(COMPACT_ROW_EM), em_size(ROW_MIN_EM)) if compact else (em_size(ROW_MIN_EM),
+                                                                                       em_size(ROW_MAX_EM))
+    row_height = float(np.clip((height - gap * (n - 1)) / n, lowest, highest))
+    if compact and n * row_height + (n - 1) * gap > height:
+        in_view = max(1, math.floor((height + gap) / (lowest + gap) - 0.5))  # whole rows, then a half one
+        row_height = (height - in_view * gap) / (in_view + 0.5)
+    picture_width = min((row_height - 2 * pad) * WIDTH / HEIGHT, ROW_PICTURE_SHARE * width)
+    font = min(em_size(ROW_GAIN_FONT), 0.45 * row_height)
     imgui.push_font(None, font)
-    text_width = imgui.calc_text_size(text).x
+    gain_width = imgui.calc_text_size(f"{ROUGHLY}{count_text(88_800)}x").x
     imgui.pop_font()
-    room = look.width - imgui.get_style().item_spacing.x - em_size(BADGE_EM)
-    with imgui_ctx.begin_horizontal(f"speedup {i}", ImVec2(look.width, font), 0.5):  # as wide as the picture
-        imgui.push_font(None, font * min(1.0, 0.98 * room / text_width))
-        imgui.push_style_var(imgui.StyleVar_.alpha, alpha)
-        imgui.push_text_wrap_pos(-1.0)  # on one line: its font makes it fit
-        imgui.text(text)
-        imgui.pop_text_wrap_pos()
-        imgui.pop_style_var()  # the (i) stays bright on a card that waits
-        imgui.pop_font()
+    return RowLook(row_height, picture_width, font, gain_width, gap, compact)
+
+
+def text_width(text: str, font_size: float) -> float:
+    """A text's width in a font size"""
+    imgui.push_font(None, font_size)
+    width = imgui.calc_text_size(text).x
+    imgui.pop_font()
+    return width
+
+
+def text_at(top_left: ImVec2, font_size: float, color: int, text: str) -> None:
+    """A text drawn in a font size, out of the layout"""
+    imgui.push_font(None, font_size)
+    imgui.get_window_draw_list().add_text(imgui.get_font(), font_size, top_left, color, text)
+    imgui.pop_font()
+
+
+def fitting_in_font(text: str, width: float, font_size: float) -> str:
+    """fitting(), in a font size"""
+    imgui.push_font(None, font_size)
+    fitted = fitting(text, width)
+    imgui.pop_font()
+    return fitted
+
+
+def step_row(i: int, look: RowLook, width: float) -> None:
+    """A step's row: its picture, its name and its speed over its bar, and its gain over plain Python, large. During
+    a play, the line under the name gives the play's figures. A tap opens the step's page."""
+    step, shown = STEPS[i], current_race()  # during a play, the picture is the play's
+    result = shown.results[i]
+    computing = shown.running() == i and shown.is_computing() and result.best is None
+    alpha = 0.45 if result.best is None and not computing else 1.0  # a step that waits is faint
+    top_left, pad = imgui.get_cursor_screen_pos(), em_size(ROW_PAD_EM)
+    bottom_right = top_left + ImVec2(width, look.height)
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.frame_bg), em_size(0.3))
+
+    picture_size = ImVec2(look.picture_width, look.picture_width * HEIGHT / WIDTH)
+    picture = ImVec2(top_left.x + pad, top_left.y + (look.height - picture_size.y) / 2)
+    imgui.set_cursor_screen_pos(picture)
+    imgui.push_style_var(imgui.StyleVar_.alpha, imgui.get_style().alpha * alpha)
+    if step.on_gpu and GPU is not None:
+        imgui.image(imgui.ImTextureRef(GPU.texture_id), picture_size)
+    else:  # also a GPU step that cannot run: its arrays stay as they start, a picture not computed
+        immvision.image_display(f"##{step.name}", result.rgb, (int(picture_size.x), 0), refresh_image=result.changed)
+    result.changed = False
+    imgui.pop_style_var()
+    if computing:
+        progress_bar(picture, picture_size.x, result.progress)
+
+    lack = step_lack(step)
+    speedup, speed = card_figures(BENCHMARK, i, SPEED_UNITS[0])
+    line = lack.reason if lack else play_text(PLAY, i) if PLAY is not None else speed
+    left, right = look.track(top_left.x, width)
+    name_font, line_font, bar, gap = em_size(1.0), em_size(0.85), em_size(ROW_BAR_EM), em_size(0.3)
+    ink, faint_ink = imgui.get_color_u32(imgui.Col_.text, alpha), imgui.get_color_u32(imgui.Col_.text_disabled, alpha)
+    if look.compact:  # the name and the speed on one line, the speed smaller: "NumPy  117 M/s"
+        line_font = em_size(0.8)
+        texts_top = top_left.y + (look.height - (name_font + gap + bar)) / 2
+        name = fitting_in_font(step.name, right - left, name_font)
+        text_at(ImVec2(left, texts_top), name_font, ink, name)
+        line_left = left + text_width(name, name_font) + em_size(0.5)
+        line_text = fitting_in_font(line.replace(" iterations/s", "/s"), right - line_left, line_font)
+        text_at(ImVec2(line_left, texts_top + 0.8 * (name_font - line_font)), line_font, faint_ink, line_text)
+        bar_top = texts_top + name_font + gap
+    else:
+        texts_top = top_left.y + (look.height - (name_font + line_font + 2 * gap + bar)) / 2
+        text_at(ImVec2(left, texts_top), name_font, ink, fitting_in_font(step.name, right - left, name_font))
+        line_top = texts_top + name_font + gap
+        text_at(ImVec2(left, line_top), line_font, faint_ink, fitting_in_font(line, right - left, line_font))
+        bar_top = line_top + line_font + gap
+    bar_bottom = bar_top + bar
+    track = imgui.get_color_u32(imgui.Col_.text, 0.12)
+    draw.add_rect_filled(ImVec2(left, bar_top), ImVec2(right, bar_bottom), track, bar / 2)
+    speed_now = BENCHMARK.speed(i)
+    color = unit_color("G" if speed_now and speed_now >= UNIT_SIZES["G"] else "M")
+    if not gain(i):
+        color = imgui.get_color_u32(imgui.Col_.text_disabled)
+    draw.add_rect_filled(ImVec2(left, bar_top), ImVec2(left + bar_share(i) * (right - left), bar_bottom), color,
+                         bar / 2)
+
+    gain_text = lack.in_short if lack else speedup
+    font = look.gain_font * min(1.0, look.gain_width / max(text_width(gain_text, look.gain_font), 1.0))  # "No C++"
+    text_at(ImVec2(bottom_right.x - pad - text_width(gain_text, font), top_left.y + (look.height - font) / 2), font,
+            ink, gain_text)
+
+    if area_button(f"row {i}", top_left, bottom_right):
+        show_short_note(i, (top_left, bottom_right))
+    # Under a finger, the frame keeps its color: a touch screen has no pointer that hovers
+    under_mouse = imgui.is_item_hovered() and imgui.get_io().mouse_source == imgui.MouseSource.mouse
+    border = imgui.get_color_u32(imgui.Col_.text, 0.6) if under_mouse else imgui.get_color_u32(imgui.Col_.border)
+    draw.add_rect(top_left, bottom_right, border, em_size(0.3))
+    imgui.set_cursor_screen_pos(top_left)
+    imgui.dummy(ImVec2(width, look.height))
+
+
+def show_short_note(step: int | None, anchor: Box, about_band: bool = False) -> None:
+    """A tap on a track, on "What's this?" (step None), or on the band's (i) (about_band): its short note shows, at
+    once with reduced motion"""
+    global SHORT_NOTE
+    since = imgui.get_time()
+    if hello_imgui.prefers_reduced_motion():
+        since -= GROW_SECONDS + FADE_SECONDS  # grown and faded in already
+    SHORT_NOTE = ShortNote(step, anchor, since, about_band=about_band)
+    NAV.card_opened()
+
+
+def open_step(i: int, row: Box) -> None:
+    """How it works, in a short note: the note grows into its step's page"""
+    global OPENING
+    if hello_imgui.prefers_reduced_motion():
+        NAV.go(BENCHMARK_PLACE, step=i)
+    else:
+        OPENING = Opening(i, row, imgui.get_time())
+
+
+def growing_row(opening: Opening) -> None:
+    """The tapped row on its way to the place of its step's page: a frame that grows over the rows, from the row's
+    ground to the page's. Once it fills the place, the page shows."""
+    if opening.grown() == 1:
+        NAV.go(BENCHMARK_PLACE, step=opening.step)
+        return
+    assert place_box is not None
+    way, (row, page) = eased(opening.grown()), (opening.row, place_box)
+    top_left, bottom_right = row[0] + (page[0] - row[0]) * way, row[1] + (page[1] - row[1]) * way
+    ground_color = mix(imgui.get_style_color_vec4(imgui.Col_.frame_bg),
+                       imgui.get_style_color_vec4(imgui.Col_.window_bg), way)
+    draw = imgui.get_foreground_draw_list()
+    draw.add_rect_filled(top_left, bottom_right, imgui.get_color_u32(ground_color), em_size(0.3))
+    draw.add_rect(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.border), em_size(0.3))
+    hello_imgui.request_refresh()  # its frames follow each other at once: no idling meanwhile
+
+
+def rows_header(width: float, compact: bool) -> None:
+    """Above the tracks: "What's this?" and its (i), what the tracks show (in one sentence on the compact page), and
+    the call to choose one, under an arrow that points down to them. A tap on it shows the info note."""
+    imgui.push_style_color(imgui.Col_.child_bg, hex_color(ACCENT_SOFT))
+    imgui.push_style_color(imgui.Col_.border, ACCENT)
+    imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
+    flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y | imgui.ChildFlags_.borders
+    imgui.begin_child("what's this", ImVec2(width, 0), flags)
+    imgui.pop_style_var()
+    imgui.pop_style_color(2)
+    with imgui_ctx.begin_horizontal("what's this title", ImVec2(imgui.get_content_region_avail().x, 0)):
+        imgui.text("What's this?")
         imgui.spring(1)
         info_mark()
+    ways = {5: "Six", 6: "Seven"}.get(len(STEPS) - 1, str(len(STEPS)))
+    section = "What's this, on a phone" if compact else "What's this"
+    what, call = section_text(section).replace("WAYS", ways).strip().split("\n\n")
+    imgui.push_font(None, em_size(0.85))
+    imgui.text_wrapped(" ".join(what.split()))  # the source's lines, wrapped again at the header's width
+    imgui.pop_font()
+    # The call: at the text's size, in the bold font (the arrow is in the regular one, with the icons)
+    imgui.text(icons_fontawesome_6.ICON_FA_ARROW_DOWN)
+    imgui.same_line()
+    bold = rich_md.get_font(rich_md.MarkdownFontSpec(bold_=True))
+    imgui.push_font(bold.font, em_size(1.0))
+    imgui.text_wrapped(call)
+    imgui.pop_font()
+    # The whole box is the button: in its own window, which takes the pointer over the parent's items
+    box = (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size())
+    if area_button("what's this", *box, under_other_items=True):
+        show_short_note(None, box)
+    imgui.end_child()
 
 
-def play_line(text: str, i: int, look: CardLook) -> None:
-    """A card's line during a play, drawn smaller where it is wider than the picture. Its place keeps the same size
-    on every card, whatever its text: the cards stay level, and as wide as their pictures."""
-    with imgui_ctx.begin_horizontal(f"play {i}", ImVec2(look.width, imgui.get_text_line_height()), 0.5):
-        imgui.push_font(None, em_size(min(1.0, 0.98 * look.width / max(imgui.calc_text_size(text).x, 1.0))))
-        imgui.push_text_wrap_pos(-1.0)  # on one line: its font makes it fit
-        imgui.text(text)
-        imgui.pop_text_wrap_pos()
-        imgui.pop_font()
+def gains_axis(look: RowLook, width: float) -> None:
+    """Above the bars: their log scale, named at each power of ten, from 1x to 100 000x"""
+    font, top_left = em_size(0.75), imgui.get_cursor_screen_pos()
+    left, right = look.track(top_left.x, width)
+    low, high = (math.log10(g) for g in GAINS)
+    color = imgui.get_color_u32(imgui.Col_.text_disabled)
+    texts = [f"{count_text(tick)}x" for tick in GAIN_TICKS]
+    lefts = [max(left, left + (math.log10(tick) - low) / (high - low) * (right - left) - text_width(text, font) / 2)
+             for tick, text in zip(GAIN_TICKS, texts, strict=True)]
+    touch = any(lefts[k] + text_width(texts[k], font) + em_size(0.3) > lefts[k + 1] for k in range(len(texts) - 1))
+    for k in range(0, len(texts), 2 if touch else 1):  # one in two, where they would touch
+        text_at(ImVec2(lefts[k], top_left.y), font, color, texts[k])
+    imgui.dummy(ImVec2(width, font))
 
 
-def card_face(i: int, look: CardLook, in_turned_card: bool = False) -> None:
-    """A card's front: its step's name, its picture, then the benchmark's figures: its speedup, with the card's (i),
-    and its speed. During a play, one more line gives the play's.
-    in_turned_card: the front as the turned card's window shows it. Its picture is another copy on the GPU."""
-    step, shown = STEPS[i], current_race()  # during a play, the picture is the play's
-    result, width = shown.results[i], look.width
-    computing = shown.running() == i and shown.is_computing() and result.best is None
-    waiting = result.best is None and not computing
-    alpha = imgui.get_style().alpha * (0.45 if waiting else 1.0)
-    with imgui_ctx.begin_vertical(f"card {i}"):
-        imgui.push_style_var(imgui.StyleVar_.alpha, alpha)
-        imgui.push_font(None, em_size(look.name_font))
-        imgui.text(step.name)
-        imgui.pop_font()
-        imgui.push_text_wrap_pos(imgui.get_cursor_pos_x() + width)  # a long text under the picture wraps
-        picture = imgui.get_cursor_screen_pos()
-        if alpha == 0:  # the card that left its place: immvision would draw its picture, whatever the alpha
-            imgui.dummy(ImVec2(int(width), int(width) * HEIGHT // WIDTH))
-        elif step.on_gpu and GPU is not None:
-            imgui.image(imgui.ImTextureRef(GPU.texture_id), (width, width * HEIGHT / WIDTH))
-        else:  # also a GPU step that cannot run: its arrays stay as they start, a picture not computed
-            immvision.image_display(f"##{step.name}", result.rgb, (int(width), 0),
-                                    refresh_image=result.changed or in_turned_card)
-        if not in_turned_card:
-            result.changed = False
-        if computing:
-            progress_bar(picture, width, result.progress)
-        imgui.pop_style_var()
-        lack = step_lack(step)
-        speedup, speed = card_figures(BENCHMARK, i, look.speed_unit)
-        speedup_line(lack.in_short if lack else speedup, i, look, alpha)
-        imgui.push_style_var(imgui.StyleVar_.alpha, alpha)
-        imgui.text(lack.reason if lack else speed)
-        # The play's line keeps its place in the benchmark, empty: the cards do not move when a play starts
-        play_line("" if lack or PLAY is None else play_text(PLAY, i, look), i, look)
-        imgui.pop_style_var()
-        imgui.pop_text_wrap_pos()
-
-
-def card(i: int, look: CardLook) -> None:
-    """A step's card, in its place among the others. It is a button: a click turns it over. The card that is turned
-    left its place: its frame stays there, empty."""
-    left_its_place = TURN is not None and TURN.step == i
-    # With no alpha, the card takes its room and draws nothing
-    imgui.push_style_var(imgui.StyleVar_.alpha, 0.0 if left_its_place else imgui.get_style().alpha)
-    card_face(i, look)
+def step_rows(look: RowLook, width: float, height: float) -> None:
+    """The steps' rows, in a room of this height: it scrolls where they do not fit, with a fade over the edge that
+    hides some of them (the bottom one, then the top one once scrolled to the end)"""
+    imgui.begin_child("rows", ImVec2(width, height))
+    imgui.push_style_var(imgui.StyleVar_.item_spacing, ImVec2(0, look.gap))
+    # Whole pixels, and one less than the room (or the room a scroll bar leaves): the frames' right side, a line on
+    # the room's edge, would be cut at some widths
+    row_width = math.floor(imgui.get_content_region_avail().x) - 1
+    for i in range(len(STEPS)):
+        step_row(i, look, row_width)
     imgui.pop_style_var()
-    pad = ImVec2(em_size(CARD_PAD_EM), em_size(CARD_PAD_EM))
-    card_boxes[i] = (imgui.get_item_rect_min() - pad, imgui.get_item_rect_max() + pad)
+    if imgui.get_scroll_max_y() > 0:
+        at_end = imgui.get_scroll_y() >= imgui.get_scroll_max_y() - 1
+        top, bottom = imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size()
+        ground = imgui.get_style_color_vec4(imgui.Col_.window_bg)
+        clear, full = imgui.get_color_u32(ImVec4(ground.x, ground.y, ground.z, 0.0)), imgui.get_color_u32(ground)
+        draw = imgui.get_window_draw_list()
+        if at_end:
+            draw.add_rect_filled_multi_color(top, ImVec2(bottom.x, top.y + FADE_PX), full, full, clear, clear)
+        else:
+            draw.add_rect_filled_multi_color(ImVec2(top.x, bottom.y - FADE_PX), bottom, clear, clear, full, full)
+    imgui.end_child()
 
 
 def area_button(str_id: str, top_left: ImVec2, bottom_right: ImVec2, under_other_items: bool = False) -> bool:
@@ -1300,198 +1915,347 @@ def area_button(str_id: str, top_left: ImVec2, bottom_right: ImVec2, under_other
     return was_clicked
 
 
-def card_frames() -> None:
-    """The cards' frames, each one a button, lighter under the mouse. A click on a card turns it over. While a card
-    is turned, a click on any card sends it back to its place.
-    Called out of the cards' layout: there, a button takes a place, and pushes the next card away."""
-    global TURN
-    for i, (top_left, bottom_right) in card_boxes.items():
-        if area_button(f"card {i}", top_left, bottom_right):
-            if TURN is None:
-                TURN = CardTurn(i)
-            else:
-                TURN.turns_back = True
-        # Under a finger, the frame keeps its color: a touch screen has no pointer that hovers
-        under_mouse = imgui.is_item_hovered() and imgui.get_io().mouse_source == imgui.MouseSource.mouse
-        lighter = under_mouse and TURN is None
-        color = imgui.get_color_u32(imgui.Col_.text, 0.6) if lighter else imgui.get_color_u32(imgui.Col_.border)
-        imgui.get_window_draw_list().add_rect(top_left, bottom_right, color, em_size(0.4))
-
-
 def eased(share: float) -> float:
     """How far a movement is, from the share of its time that has passed: slow at both ends"""
     return share * share * (3 - 2 * share)
 
 
-def turn_drawing(drawn_in: Box, shown_in: Box, angle: float) -> None:
-    """The 3D turn of a card. What the current window drew so far, in a box, moves into another box, turned by this
-    angle around that box's vertical axis, and seen in perspective.
-    Dear ImGui draws flat triangles, and keeps their corners in one array until the frame ends: NumPy moves them
-    all at once. Past a quarter turn, the card shows its back: the back's left side is the front's right side."""
-    draw_list, viewport = imgui.get_window_draw_list(), imgui.get_main_viewport()
-    # What was drawn leaves its place: nothing may cut it there any more (the window's sides, or a line of a layout)
-    everywhere = ImVec4(viewport.pos.x, viewport.pos.y, viewport.pos.x + viewport.size.x,
-                        viewport.pos.y + viewport.size.y)
-    for n in range(draw_list.cmd_buffer.size()):
-        draw_list.cmd_buffer[n].clip_rect = everywhere
-    vertices = draw_list.vtx_buffer
-    floats = 5  # the size of a vertex, in floats: its position and its place in the texture, then its color
-    memory = (ctypes.c_float * (floats * vertices.size())).from_address(vertices.data_address())
-    positions = np.frombuffer(memory, np.float32).reshape(-1, floats)[:, :2]
-    drawn_center, drawn_size = (drawn_in[0] + drawn_in[1]) * 0.5, drawn_in[1] - drawn_in[0]
-    shown_center, shown_size = (shown_in[0] + shown_in[1]) * 0.5, shown_in[1] - shown_in[0]
-    across = (positions[:, 0] - drawn_center.x) / drawn_size.x  # from -0.5, the card's left side, to 0.5, its right
-    down = (positions[:, 1] - drawn_center.y) / drawn_size.y
-    shows_back = angle > math.pi / 2
-    behind = across * math.sin(angle) * (-1 if shows_back else 1)  # behind the screen, in widths of the card
-    size = EYE / (EYE + behind)  # the perspective: what is farther looks smaller
-    positions[:, 0] = shown_center.x + across * abs(math.cos(angle)) * size * shown_size.x
-    positions[:, 1] = shown_center.y + down * size * shown_size.y
+THREADS_TRACK_IN_TEXTS = "C++ N threads"  # in the texts, the threads' track: its name replaces it
 
 
-def card_back(step: Step, height: float) -> bool:
-    """A card's back, in a window of this height: its step's name, its note, and at the bottom the button that opens
-    its full text. Whether that button was clicked."""
-    imgui.push_font(None, imgui.get_font_size() * PAGE_NAME_FONT)
-    imgui.text(step.name)
-    imgui.pop_font()
-    cross = icons_fontawesome_6.ICON_FA_XMARK  # at the right of the name: a click sends the card back to its place
-    imgui.same_line(imgui.get_window_width() - imgui.get_style().window_padding.x - imgui.calc_text_size(cross).x)
-    imgui.text_disabled(cross)
-    imgui.spacing()
-    rich_md.push_selectable_text(False)  # the back is a button: its text takes no click
-    rich_md.render_this_file(f"{step.section} in short")
-    rich_md.pop_selectable_text()
-    bottom = height - imgui.get_frame_height() - imgui.get_style().window_padding.y
-    imgui.set_cursor_pos_y(max(imgui.get_cursor_pos_y(), bottom))
-    return imgui.button(f"{icons_fontawesome_6.ICON_FA_BOOK_OPEN}  How it works")
+@cache
+def section_text(section: str) -> str:
+    """A ::md section of this file, as markdown, with the threads' track's name in it ("C++, 13 threads")"""
+    threads_track = next(step.name for step in STEPS if step.section in ("Threads", "Web Workers"))
+    markdown = rich_md.resolve_transclusions(f"![[#{section}]]", read_source, __file__)
+    return markdown.replace(THREADS_TRACK_IN_TEXTS, threads_track).replace("ARTICLE_URL", ARTICLE_URL)
 
 
-def turned_card_box(card_box: Box, cards_box: Box, in_place: bool) -> Box:
-    """Where a turned card shows: as large as a note needs, and never smaller than its card.
-    in_place: around its card, as far as the cards' frames allow. Or in the middle of the cards, where every turned
-    card then shows. Always inside the window."""
-    viewport, margin = imgui.get_main_viewport(), em_size(0.75)
-    window_min, window_max = viewport.pos + ImVec2(margin, margin), viewport.pos + viewport.size - ImVec2(margin, margin)
-    card_size = card_box[1] - card_box[0]
-    size = ImVec2(min(max(em_size(TURNED_EM[0]), card_size.x), window_max.x - window_min.x),
-                  min(max(em_size(TURNED_EM[1]), card_size.y), window_max.y - window_min.y))
-    within = cards_box if in_place else (window_min, window_max)
-    around = card_box if in_place else (ImVec2(max(cards_box[0].x, window_min.x), max(cards_box[0].y, window_min.y)),
-                                        ImVec2(min(cards_box[1].x, window_max.x), min(cards_box[1].y, window_max.y)))
-    top_left = (around[0] + around[1] - size) * 0.5
-    for low, high in ((within[0], within[1] - size), (window_min, window_max - size)):  # the window has the last word
-        top_left = ImVec2(max(low.x, min(top_left.x, high.x)), max(low.y, min(top_left.y, high.y)))
-    return top_left, top_left + size
+APP_NOTES = ("NumPy",)  # the steps whose note differs in the desktop app: the section "<step> in short, in the app"
 
 
-def turned_card(turn: CardTurn, in_place: bool) -> None:
-    """The card that is turned over, in a window of its own, over the cards. On its way, it turns around its vertical
-    axis while it glides to the place of a turned card: it shows its front for the first quarter turn, then its
-    back. A click on the back sends it back to its place, and so does a click on the cards behind it.
-    Called out of the cards' layout, as card_frames(): the button behind the turned card would take a place in it."""
-    global TURN
-    assert card_look is not None
-    seconds = min(imgui.get_io().delta_time, 0.05)  # a late frame (the page idles when nothing moves) skips nothing
-    share = 1.0 if hello_imgui.prefers_reduced_motion() else seconds / TURN_SECONDS
-    turn.turned = min(1.0, max(0.0, turn.turned + (-share if turn.turns_back else share)))
-    if turn.turns_back and turn.turned == 0:
-        TURN = None
-        return
-    on_its_way, way = turn.turned < 1, eased(turn.turned)
-    if on_its_way:
-        hello_imgui.request_refresh()  # its frames follow each other at once: no idling meanwhile
+def step_note(i: int) -> str:
+    """A step in four points, in markdown: its card's back, and the opening of its page. A few notes hold figures of
+    this run: the steps after plain Python, and how long Python takes to build a frame of this page."""
+    section = STEPS[i].section
+    in_app = not IN_BROWSER and section in APP_NOTES
+    note = section_text(f"{section} in short, in the app" if in_app else f"{section} in short")
+    ways = {5: "five", 6: "six"}.get(len(STEPS) - 1, str(len(STEPS) - 1))
+    return with_frame_time(note.replace("WAYS", ways))
 
-    boxes, card_box = list(card_boxes.values()), card_boxes[turn.step]
-    cards_box = (ImVec2(min(box[0].x for box in boxes), min(box[0].y for box in boxes)),
-                 ImVec2(max(box[1].x for box in boxes), max(box[1].y for box in boxes)))
-    veil = imgui.get_style_color_vec4(imgui.Col_.window_bg)
-    imgui.get_window_draw_list().add_rect_filled(*cards_box, imgui.get_color_u32((veil.x, veil.y, veil.z, VEIL * way)))
-    if area_button("the cards behind the turned one", *cards_box):  # between the cards: each card has its own button
-        turn.turns_back = True
 
-    turned_box = turned_card_box(card_box, cards_box, in_place)
-    shows_back = way > 0.5
-    drawn_in = turned_box if shows_back else card_box  # the window's own place: where its content is laid out
-    shown_in = (card_box[0] + (turned_box[0] - card_box[0]) * way, card_box[1] + (turned_box[1] - card_box[1]) * way)
-    padding = em_size(0.9 if shows_back else CARD_PAD_EM)
-    imgui.set_next_window_pos(drawn_in[0])
-    imgui.set_next_window_size(drawn_in[1] - drawn_in[0])
-    imgui.push_style_var(imgui.StyleVar_.window_rounding, em_size(0.4))
-    imgui.push_style_var(imgui.StyleVar_.window_border_size, em_size(0.1))
-    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(padding, padding))
-    if shows_back:
-        imgui.push_style_color(imgui.Col_.window_bg, ground(SHEET_CONTRAST))
-        imgui.push_style_color(imgui.Col_.border, ACCENT)
-    flags = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
-             | imgui.WindowFlags_.no_focus_on_appearing | imgui.WindowFlags_.no_nav)
-    imgui.begin("##the turned card", None, flags)
-    reads_on = False
-    if shows_back:
-        if area_button("back", *drawn_in, under_other_items=True):
-            turn.turns_back = True
-        reads_on = card_back(STEPS[turn.step], drawn_in[1].y - drawn_in[0].y)
+def with_frame_time(note: str) -> str:
+    """A note with how long Python takes to build a frame of this page, in place of FRAME_MS, and the frames per
+    second that makes, in place of FRAME_FPS"""
+    frame_ms = f"{1000 * draw_seconds:.1f}" if draw_seconds else "..."
+    frame_fps = count_text(float(f"{1 / draw_seconds:.2g}")) if draw_seconds else "..."
+    return note.replace("FRAME_MS", frame_ms).replace("FRAME_FPS", frame_fps)
+
+
+@dataclass
+class ShortNote:
+    """The short note that a tap on a track, or on "What's this?", shows: a card over the tracks, with a veil. It
+    grows from what was tapped to its place, then its content fades in. It closes the other way: its content fades
+    out, then it shrinks back into what was tapped."""
+    step: int | None  # the track's strategy (None: "What's this?", or the band's help)
+    anchor: Box  # what was tapped: the card grows from it, and shrinks back into it
+    since: float  # when it was tapped (imgui.get_time())
+    closing_since: float | None = None  # when its closing started (None: it is open, or on its way)
+    grown_at_close: float = 1.0  # how far it had grown when its closing started, from 0 to 1
+    shown_at_close: float = 1.0  # and how far its content had faded in
+    height: float = 0.0  # the card's height at the last frame, with its content (0: not known yet)
+    about_band: bool = False  # the band's help, from its (i)
+
+    def grown(self) -> float:
+        """How far the card has grown from what was tapped to its place, from 0 to 1"""
+        now = imgui.get_time()
+        if self.closing_since is None:
+            return min(1.0, (now - self.since) / GROW_SECONDS)
+        shrinking = now - self.closing_since - (FADE_OUT_SECONDS if self.shown_at_close > 0 else 0.0)
+        return self.grown_at_close * (1.0 - float(np.clip(shrinking / SHRINK_SECONDS, 0.0, 1.0)))
+
+    def shown(self) -> float:
+        """How far its content has faded in, from 0 to 1"""
+        now = imgui.get_time()
+        if self.closing_since is None:
+            return float(np.clip((now - self.since - GROW_SECONDS) / FADE_SECONDS, 0.0, 1.0))
+        return self.shown_at_close * (1.0 - min(1.0, (now - self.closing_since) / FADE_OUT_SECONDS))
+
+    def close(self) -> None:
+        """Its closing starts, from where it is"""
+        if self.closing_since is None:
+            self.grown_at_close, self.shown_at_close = self.grown(), self.shown()
+            self.closing_since = imgui.get_time()
+
+    def is_closed(self) -> bool:
+        return self.closing_since is not None and self.grown() == 0 and self.shown() == 0
+
+
+SHORT_NOTE: ShortNote | None = None  # None: no short note shows
+tracks_column: tuple[float, float] = (0.0, 0.0)  # where the tracks are, at the last frame: their left and their right
+
+
+def close_short_note(from_history: bool = False) -> None:
+    """Close, the ×, Esc, a tap on the veil, or the browser's Back (from_history): the card closes, at once with
+    reduced motion. Closed in the page, its entry leaves the browser's history."""
+    global SHORT_NOTE
+    if SHORT_NOTE is not None:
+        if not from_history:
+            NAV.card_closed()
+        if hello_imgui.prefers_reduced_motion():
+            SHORT_NOTE = None
+        else:
+            SHORT_NOTE.close()
+
+
+NOTE_POINT = re.compile(r"^\* \*(.+?)\*,?\s*(.*)$", re.S)  # a note's point: "* *Its label.* Its text"
+MARKDOWN_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")  # [a link](its url)
+
+
+def note_points(markdown: str) -> tuple[list[tuple[str, str]], str]:
+    """A short note's points, as their labels and their texts in markdown, and what follows them (a line of
+    figures). A label loses its final period or comma, and its links: it shows as plain text."""
+    points: list[list[str]] = []
+    rest: list[str] = []
+    for line in markdown.strip().splitlines():
+        if line.startswith("* ") and not rest:
+            points.append([line])
+        elif line.startswith("  ") and points and not rest:  # a point's next line
+            points[-1].append(line.strip())
+        elif line.strip() or rest:
+            rest.append(line)
+    labeled = []
+    for point in points:
+        found = NOTE_POINT.match(" ".join(point))
+        if found:
+            labeled.append((MARKDOWN_LINK.sub(r"\1", found.group(1)).rstrip(".,"), found.group(2)))
+        else:
+            labeled.append(("", " ".join(point)[2:]))
+    return labeled, "\n".join(rest)
+
+
+def render_points(markdown: str) -> None:
+    """A short note's points: each one's label on its own line, small and dimmed, then its text, its links kept.
+    Half a line between two points. What follows the points shows as it is."""
+    points, rest = note_points(markdown)
+    for k, (label, text) in enumerate(points):
+        if k > 0:
+            imgui.dummy(ImVec2(0, em_size(0.5)))
+        if label:
+            imgui.push_font(None, em_size(0.8))
+            dimmed_text(label)
+            imgui.pop_font()
+        rich_md.render(text)
+    if rest:
+        imgui.dummy(ImVec2(0, em_size(0.5)))
+        rich_md.render(rest)
+
+
+STUTTER_LINE = "*The benchmark is running: the page may stutter until it ends.*"  # in the info note's last point
+
+
+def info_note() -> tuple[str, str]:
+    """ "What's this?" in short: its title, and its points, the last one with the time of a frame. A browser and the
+    desktop app each have their note. While a race computes, the note ends with STUTTER_LINE, on a line of its own."""
+    if IN_BROWSER:
+        note = section_text("Info in short")
     else:
-        card_face(turn.step, card_look, in_turned_card=True)
-    if on_its_way:
-        turn_drawing(drawn_in, shown_in, math.pi * way)
-    imgui.end()
-    if shows_back:
-        imgui.pop_style_color(2)
+        note = section_text("Info in short, in the app")
+    note = note.replace(f"\n  {STUTTER_LINE}", "")
+    if current_race().is_computing():
+        note += f"\n\n{STUTTER_LINE}"
+    return "What's this?", with_frame_time(note)
+
+
+def note_buttons(i: int | None, about_band: bool, wide: bool) -> None:
+    """The card's buttons: How it works, or About and Code, or none for the band's help. On a narrow window, as
+    Android's dialogs: at the right, after a Close (a text button, the card has no ×), and as tall as a thumb."""
+    global SHORT_NOTE
+    actions: list[tuple[str, int | None]]
+    if about_band:
+        actions = []
+    elif i is not None:
+        actions = [(f"{icons_fontawesome_6.ICON_FA_BOOK_OPEN}  How it works###how it works", None)]
+    else:
+        actions = [("About", ABOUT_PLACE), (f"{icons_fontawesome_6.ICON_FA_CODE}  Code", CODE_PLACE)]
+    if wide and not actions:  # the × closes it: no row of buttons
+        return
+    style = imgui.get_style()
+    height = imgui.get_frame_height() if wide else max(imgui.get_frame_height(), TAP_HEIGHT_PX)
+    if not wide:  # at the right of the row
+        labels = ["Close", *(label.split("###")[0] for label, _ in actions)]
+        widths = [imgui.calc_text_size(label).x + 2 * style.frame_padding.x for label in labels]
+        row_width = sum(widths) + style.item_spacing.x * (len(widths) - 1)
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x - row_width)
+        for col in (imgui.Col_.button, imgui.Col_.button_hovered, imgui.Col_.button_active):
+            imgui.push_style_color(col, (0.0, 0.0, 0.0, 0.0) if col == imgui.Col_.button else
+                                   imgui.get_style_color_vec4(imgui.Col_.frame_bg))
+        imgui.push_style_color(imgui.Col_.text, hex_color(ACCENT_LIGHT))
+        imgui.push_style_var(imgui.StyleVar_.frame_border_size, 0.0)  # a text button: no frame
+        if imgui.button("Close###close the note", ImVec2(0, height)):
+            close_short_note()
+        imgui.pop_style_var()
+        imgui.pop_style_color(4)
+        if actions:
+            imgui.same_line()
+    for k, (label, place) in enumerate(actions):
+        if k > 0:
+            imgui.same_line()
+        is_main = place is None  # How it works, in the accent; About and Code, framed
+        clicked = accent_button(label, ImVec2(0, height)) if is_main else imgui.button(label, ImVec2(0, height))
+        if clicked and i is not None:
+            SHORT_NOTE = None  # the card grows on, into the strategy's page
+            open_step(i, (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size()))
+        elif clicked and place is not None:
+            SHORT_NOTE = None
+            NAV.go(place)
+
+
+def short_note_content(note: ShortNote, max_height: float, wide: bool) -> None:
+    """The note's title (and its × on a wide window), the strategy's figures and its points, then its buttons. In a
+    card taller than max_height, its figures and its points scroll between its title and its buttons, and a thin
+    line above the buttons says that more is below."""
+    i = note.step
+    if note.about_band:
+        title_text, points = "Measure with a different number of iterations", section_text("The band in short")
+    else:
+        title_text, points = info_note() if i is None else (STEPS[i].name, step_note(i))
+    # The title, wrapped where it is long, left of the × on a wide window
+    title_top = imgui.get_cursor_pos()
+    cross_x = imgui.get_window_width() - imgui.get_style().window_padding.x - imgui.get_frame_height()
+    imgui.push_font(None, imgui.get_font_size() * PAGE_NAME_FONT)
+    imgui.push_text_wrap_pos(cross_x - imgui.get_style().item_spacing.x if wide else 0.0)
+    imgui.text_wrapped(title_text)
+    imgui.pop_text_wrap_pos()
+    imgui.pop_font()
+    if wide:
+        under_title = imgui.get_cursor_pos()
+        imgui.set_cursor_pos(ImVec2(cross_x, title_top.y))
+        cross = icons_fontawesome_6.ICON_FA_XMARK
+        if imgui.button(f"{cross}##close the note", ImVec2(imgui.get_frame_height(), 0)):
+            close_short_note()
+        imgui.set_cursor_pos(under_title)
+    style = imgui.get_style()
+    row_height = imgui.get_frame_height() if wide else max(imgui.get_frame_height(), TAP_HEIGHT_PX)
+    has_buttons = not (wide and note.about_band)  # the band's help, on a wide window: its × only
+    buttons_height = (row_height + 2 * style.item_spacing.y if has_buttons else 0.0) + style.window_padding.y
+    text_height = max(max_height - imgui.get_cursor_pos_y() - buttons_height, imgui.get_frame_height())
+    imgui.set_next_window_size_constraints(ImVec2(0, 0), ImVec2(imgui.FLT_MAX, text_height))
+    with scrolling_area_keeping_its_width("note text", ImVec2(0, 0), imgui.ChildFlags_.auto_resize_y):
+        if i is not None:
+            lack = step_lack(STEPS[i])
+            speedup, speed = card_figures(BENCHMARK, i, SPEED_UNITS[0])
+            imgui.push_font(None, em_size(1.6))
+            imgui.text(lack.in_short if lack else speedup)
+            imgui.pop_font()
+            under = lack.reason if lack else speed
+            multiplier_width = imgui.get_item_rect_size().x + imgui.get_style().item_spacing.x
+            room_beside = imgui.get_content_region_avail().x - multiplier_width
+            if imgui.calc_text_size(under).x <= room_beside:  # beside the multiplier, or under it in a narrow card
+                imgui.same_line()
+                imgui.align_text_to_frame_padding()
+            imgui.push_text_wrap_pos(0.0)
+            imgui.text_disabled(under)
+            imgui.pop_text_wrap_pos()
+        imgui.spacing()
+        render_points(points)
+        more_below = imgui.get_scroll_y() < imgui.get_scroll_max_y() - 1
+    if more_below:  # a thin line over the buttons, while the text goes on under them
+        left, bottom = imgui.get_item_rect_min().x, imgui.get_item_rect_max().y
+        imgui.get_window_draw_list().add_line(ImVec2(left, bottom), ImVec2(imgui.get_item_rect_max().x, bottom),
+                                              imgui.get_color_u32(imgui.Col_.border))
+    imgui.spacing()
+    note_buttons(i, note.about_band, wide)
+
+
+def card_box(note: ShortNote, wide: bool) -> Box:
+    """The card's place: centered over the tracks on a wide window, NOTE_EM wide (the info note: INFO_NOTE_EM);
+    across the place on a narrow one, with a margin. Centered in the place's height, and never taller than it, less
+    a margin."""
+    assert place_box is not None
+    place, margin = place_box, em_size(NOTE_MARGIN_EM)
+    if wide:
+        is_info = note.step is None and not note.about_band
+        width = min(em_size(INFO_NOTE_EM if is_info else NOTE_EM), tracks_column[1] - tracks_column[0])
+        middle = (tracks_column[0] + tracks_column[1]) / 2
+    else:
+        width = place[1].x - place[0].x - 2 * margin
+        middle = (place[0].x + place[1].x) / 2
+    room = place[1].y - place[0].y - 2 * margin
+    height = min(note.height or em_size(10), room)  # its first frame: a guess, before its content is laid out
+    top = (place[0].y + place[1].y - height) / 2
+    return ImVec2(middle - width / 2, top), ImVec2(middle + width / 2, top + height)
+
+
+def short_note(wide: bool) -> None:
+    """The short note, if a tap asked for one: a card over the tracks, and a veil over the whole place. Its ×, Esc,
+    or a tap on the veil close it. The tracks wait meanwhile: the veil takes their taps until the card has closed."""
+    global SHORT_NOTE
+    note = SHORT_NOTE
+    if note is None:
+        return
+    if note.is_closed():
+        SHORT_NOTE = None
+        return
+    assert place_box is not None
+    way, shown = eased(note.grown()), note.shown()
+    if way < 1 or 0 < shown < 1:
+        hello_imgui.request_refresh()  # its frames follow each other at once: no idling meanwhile
+    imgui.set_next_window_pos(place_box[0])
+    imgui.set_next_window_size(place_box[1] - place_box[0])
+    if imgui.get_time() == note.since:
+        imgui.set_next_window_focus()  # over the comparison, and over the bar's window
+    imgui.push_style_color(imgui.Col_.window_bg, (0.0, 0.0, 0.0, 0.0))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(0, 0))
+    imgui.push_style_var(imgui.StyleVar_.window_border_size, 0.0)
+    flags = (imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
+             | imgui.WindowFlags_.no_nav | imgui.WindowFlags_.no_scroll_with_mouse)
+    imgui.begin("##short note", None, flags)
+    imgui.pop_style_var(2)
+    imgui.pop_style_color()
+    draw = imgui.get_window_draw_list()
+    draw.add_rect_filled(place_box[0], place_box[1], imgui.get_color_u32((0.0, 0.0, 0.0, VEIL_ALPHA * way)))
+    if area_button("the veil", *place_box, under_other_items=True):
+        close_short_note()
+    target = card_box(note, wide)
+    if shown < 1:  # the card on its way, or its frame under its content as it fades in or out
+        top_left, bottom_right = (note.anchor[k] + (target[k] - note.anchor[k]) * way for k in (0, 1))
+        ground_color = mix(imgui.get_style_color_vec4(imgui.Col_.frame_bg),
+                           imgui.get_style_color_vec4(imgui.Col_.popup_bg), way)
+        draw.add_rect_filled(top_left, bottom_right, imgui.get_color_u32(ground_color), em_size(0.6))
+        draw.add_rect(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.border), em_size(0.6))
+    # Its content, at its place, also while invisible: its height sets the card's place
+    imgui.set_cursor_screen_pos(target[0])
+    imgui.push_style_var(imgui.StyleVar_.alpha, shown)
+    imgui.push_style_color(imgui.Col_.child_bg, imgui.get_style_color_vec4(imgui.Col_.popup_bg))
+    imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.6))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(em_size(1.0), em_size(0.8)))
+    max_height = place_box[1].y - place_box[0].y - 2 * em_size(NOTE_MARGIN_EM)
+    imgui.set_next_window_size_constraints(ImVec2(0, 0), ImVec2(imgui.FLT_MAX, max_height))
+    imgui.begin_child("card", ImVec2(target[1].x - target[0].x, 0), imgui.ChildFlags_.borders
+                      | imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y)
+    short_note_content(note, max_height, wide)
+    note.height = imgui.get_window_height()
+    imgui.end_child()
     imgui.pop_style_var(3)
-    if reads_on:
-        READING.open(step=turn.step)
-        TURN = None
+    imgui.pop_style_color()
+    if imgui.is_key_pressed(imgui.Key.escape):
+        close_short_note()
+    imgui.end()
 
 
-def cards_fit(width: float, height: float) -> tuple[int, float]:
-    """How many cards per row, and the width of their pictures: the largest pictures that show all the cards in
-    this width and this height, in one, two or three rows"""
-    gap, pad, spacing = em_size(CARD_GAP_EM), em_size(CARD_PAD_EM), imgui.get_style().item_spacing.y
-    rows = np.array([1, 2, 3])
-    per_rows = -(-len(STEPS) // rows)  # the cards per row, rounded up
-    widths = by_width = (width - 2 * pad - gap * (per_rows - 1)) / per_rows
-    card_heights = (height - 2 * pad - gap * (rows - 1)) / rows
-    lines = 3  # of text, beside the speedup: its name, its speed, a play's line (the cards stay put when one starts)
-    for _ in range(3):  # a card's texts depend a little on its width, through the speedup's font: it settles fast
-        texts = em_size() * (lines + speedup_font(widths)) + (lines + 1) * spacing
-        widths = np.minimum(by_width, (card_heights - texts) * WIDTH / HEIGHT)
-    best = int(widths.argmax())
-    return int(per_rows[best]), max(float(widths[best]), em_size(2))
-
-
-def cards(width: float, height: float) -> None:
-    """The steps' cards, in rows centered in this width"""
-    global card_look
-    card_boxes.clear()
-    per_row, picture_width = cards_fit(width, height)
-    # The names keep to one line: all smaller together, when the longest is wider than a picture
-    name_font = min(1.0, 0.95 * picture_width / max(imgui.calc_text_size(step.name).x for step in STEPS))
-
-    def fits(text: str) -> bool:  # on one line, under a picture
-        return imgui.calc_text_size(text).x <= picture_width
-
-    speed_unit = next((unit for unit in SPEED_UNITS if fits(f"888 M {unit}")), SPEED_UNITS[-1])
-    widest = f"at {max(PLAY_MAX_ITERS)}: {ROUGHLY}{count_text(88_800)}x, 888 M"  # a play's line, at its longest
-    play_units = (unit for unit in SPEED_UNITS if fits(f"{widest} {unit}"))
-    look = card_look = CardLook(picture_width, name_font, speed_unit, play_unit=next(play_units, None))
-    for first in range(0, len(STEPS), per_row):
-        imgui.spring(0, em_size(CARD_GAP_EM if first else CARD_PAD_EM))  # between two rows, or above the first
-        with imgui_ctx.begin_horizontal(f"row {first}", ImVec2(width, 0)):
-            imgui.spring(1, 0)
-            for i in range(first, min(first + per_row, len(STEPS))):
-                if i > first:
-                    imgui.spring(0, em_size(CARD_GAP_EM))
-                card(i, look)
-            imgui.spring(1, 0)
-
-
-def band(width: float, with_nav: bool) -> None:
-    """The band under the cards: the benchmark, or a play at one of the limits of iterations, and Run again.
-    with_nav: About and Code at its right, on a narrow window (a wide one has them beside the title)."""
+def band(width: float, wide: bool, compact: bool) -> None:
+    """The band under the cards: the benchmark, or a play at one of the limits of iterations, and Run again. The
+    compact page has it on one line, without "Iterations", its paddings tighter."""
     global PLAY
     imgui.push_style_color(imgui.Col_.child_bg, ground(BAND_CONTRAST))
     imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
+    if compact:
+        style = imgui.get_style()
+        imgui.push_style_var(imgui.StyleVar_.frame_padding, ImVec2(0.6 * style.frame_padding.x, style.frame_padding.y))
+        imgui.push_style_var(imgui.StyleVar_.item_spacing, ImVec2(0.5 * style.item_spacing.x, style.item_spacing.y))
+        imgui.push_style_var(imgui.StyleVar_.window_padding,
+                             ImVec2(0.6 * style.window_padding.x, style.window_padding.y))
     flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y
     if imgui.begin_child("band", ImVec2(width, 0), flags):
         with imgui_kit.flow("band"):
@@ -1499,8 +2263,9 @@ def band(width: float, with_nav: bool) -> None:
             # "Iterations" before the limits, where it fits on the band's first line
             first_line = (imgui.calc_text_size("Benchmark").x + 2 * style.frame_padding.x + style.item_spacing.x
                           + imgui.calc_text_size("Iterations").x + style.item_spacing.x
-                          + imgui_kit.segmented_switch_width(labels))
-            with_label = first_line <= imgui.get_content_region_avail().x
+                          + imgui_kit.segmented_switch_width(labels) + style.item_spacing.x
+                          + imgui.get_frame_height() + style.item_spacing.x + band_help_width(wide))  # ↻ and (i)
+            with_label = first_line <= imgui.get_content_region_avail().x and not compact  # compact: one row
 
             imgui_kit.flow_next()  # the benchmark: in the accent color while the cards show it alone
             if PLAY is None:
@@ -1530,70 +2295,290 @@ def band(width: float, with_nav: bool) -> None:
             if imgui.button(icons_fontawesome_6.ICON_FA_ARROW_ROTATE_RIGHT):
                 current_race().start()
             imgui.set_item_tooltip("Run again")
-            if with_nav:
-                imgui_kit.flow_next()
-                with imgui_kit.aligned_group("nav", 1.0):  # at the right of its line
-                    nav_buttons()
+            imgui_kit.flow_next()  # its help, on a card
+            if band_help_mark(wide):
+                show_short_note(None, (imgui.get_item_rect_min(), imgui.get_item_rect_max()), about_band=True)
     imgui.end_child()
-    imgui.pop_style_var()
+    imgui.pop_style_var(4 if compact else 1)
     imgui.pop_style_color()
 
 
-def race(width: float, height: float, with_nav: bool) -> None:
-    """The cards, and the band at the bottom of this height"""
-    global band_height
-    with imgui_ctx.begin_vertical("race", ImVec2(width, height)):
-        cards(width, height - band_height - em_size(CARD_GAP_EM))
-        imgui.spring()
-        band(width, with_nav)
-        band_height = imgui.get_item_rect_size().y
+def race(width: float, height: float, wide: bool, compact: bool) -> None:
+    """"What's this?", the steps' rows under their scale, and the band at the bottom of this room. Compact: as the
+    compact page shows them, for all the rows to fit (COMPACT_BELOW_EM)."""
+    global band_height, tracks_column
+    imgui.begin_group()
+    top_left, spacing = imgui.get_cursor_screen_pos(), imgui.get_style().item_spacing.y
+    tracks_column = (top_left.x, top_left.x + width)
+    rows_header(width, compact)
+    axis_height = em_size(0.75) + spacing
+    room = height - (imgui.get_cursor_screen_pos().y - top_left.y) - axis_height - band_height - 2 * spacing
+    look = row_look(width, room, compact)
+    gains_axis(look, width)
+    rows_height = len(STEPS) * look.height + (len(STEPS) - 1) * look.gap
+    step_rows(look, width, max(min(room, rows_height), look.height))
+    band_top = max(imgui.get_cursor_screen_pos().y, top_left.y + height - band_height)
+    imgui.set_cursor_screen_pos(ImVec2(top_left.x, band_top))
+    band(width, wide, compact)
+    band_height = imgui.get_item_rect_size().y
+    imgui.end_group()
 
 
-def files_view() -> None:
-    """One of the demo's files, in full. Above it: where else the code is, and the list of the files."""
-    rich_md.render(f"""
-        The code of this demo: browse its files below, see them [on GitHub]({GITHUB_URL}), or
-        [edit and run the demo in the playground]({PLAYGROUND_URL}).
-        """)
+DEFINITION_LINE = re.compile(r"^(?:def|class|(?:async )?function|EXPORT \w+) (\w+)")  # a function, or a class
+# In python_speed.py, after its steps: the places of its code that a reader looks for, with their function or class
+LANDMARKS = [("Loading the C++", "load_kernel"), ("The race: the strategies in turn", "Race"),
+             ("The colors of the picture", "colors"), ("A strategy's track", "step_row"),
+             ("The comparison", "runs_view"), ("The whole GUI", "gui")]
+TOP_OF_FILE = "Top of the file"
+
+
+@dataclass
+class CodeView:
+    """Code: the editor that shows one of the demo's files, read only"""
+    editor: imgui_color_text_edit.TextEditor = field(default_factory=imgui_color_text_edit.TextEditor)
+    file: str = ""  # the file in the editor ("": none yet)
+    place: str = TOP_OF_FILE  # the place of the file that the visitor went to last: the editor does not follow it
+    shows_texts: bool = False  # the ::md texts in full, for every file: else, one line each
+    texts_shown_in_editor: bool = False  # as the editor's text was made
+    cursor_line: int = 0  # the editor's cursor line at the last frame: a tap moves it
+
+
+CODE = CodeView()
+# The files of the demo, by role, in the Code view's dropdown or its list (their roles: the text "Code view")
+FILE_GROUPS = [("The page", ["python_speed.py"]), ("The C++", ["mandel_kernel.cpp", "build_wasm.sh"]),
+               ("In a browser", ["mandel_loop.js", "speed_web_workers.py", "mandel_worker.js"]),
+               ("The GPU", ["speed_shader.py", "speed_webgl.py", "speed_opengl.py"]),
+               ("The shared runs", ["speed_runs.py"])]
+TEXT_BLOCK_START = re.compile(r'^r"""::md (.+)$')  # a ::md text, as this file writes it
+COMMENT_MARKS = {".py": "#", ".sh": "#", ".cpp": "//", ".js": "//"}
+FILES_MENU_MAX_PX = 430.0  # the file dropdown, open on a phone: it scrolls past this height
+
+
+@dataclass
+class ShownFile:
+    """A file as the editor shows it: with its ::md texts, or each of them folded into one comment line"""
+    text: str
+    texts: int  # how many ::md texts the file holds
+    folded_lines: dict[int, int]  # a folded text's line in the text shown, and the line where it starts in the file
+
+
+@cache
+def shown_file(name: str, shows_texts: bool) -> ShownFile:
+    """The file, its ::md texts each folded into one line `# [+] the text "Python", 30 lines` unless shown"""
+    lines = (read_source(str(HERE / name)) or "").splitlines()
+    starts = [k for k, line in enumerate(lines) if TEXT_BLOCK_START.match(line)]
+    if shows_texts or not starts:
+        return ShownFile("\n".join(lines), len(starts), {})
+    shown: list[str] = []
+    folded: dict[int, int] = {}
+    k = 0
+    while k < len(lines):
+        found = TEXT_BLOCK_START.match(lines[k])
+        if found is None:
+            shown.append(lines[k])
+            k += 1
+            continue
+        end = next((j for j in range(k + 1, len(lines)) if lines[j].strip() == '"""'), len(lines) - 1)
+        blank_before = bool(shown) and not shown[-1].strip()
+        while shown and not shown[-1].strip():  # one blank line before it, whatever the file has
+            shown.pop()
+        if blank_before:
+            shown.append("")
+        folded[len(shown)] = k
+        mark = COMMENT_MARKS.get(Path(name).suffix, "#")
+        shown.append(f'{mark} [+] the text "{found.group(1)}", {end - k - 1} lines')
+        k = end + 1
+        if k < len(lines) and not lines[k].strip():  # and one after it
+            shown.append("")
+            while k < len(lines) and not lines[k].strip():
+                k += 1
+    return ShownFile("\n".join(shown), len(starts), folded)
+
+
+@dataclass
+class CodePlace:
+    """A place to go to in a file: its name, the function or the class there ("": the name is one), and its line"""
+    name: str
+    definition: str
+    line: int  # from 0, in the text shown
+
+
+@cache
+def code_places(name: str, shows_texts: bool) -> list[CodePlace]:
+    """The places of a file, in the text shown. In this one: the steps' functions, named as their rows, then the
+    LANDMARKS. In another one: its functions and its classes, in order."""
+    lines = shown_file(name, shows_texts).text.splitlines()
+    definitions = {found.group(1): k for k, line in enumerate(lines) if (found := DEFINITION_LINE.match(line))}
+    if name != Path(__file__).name:
+        return [CodePlace(definition, "", line) for definition, line in definitions.items()]
+    named = [(step.name, step.compute.__name__) for step in STEPS] + LANDMARKS
+    return [CodePlace(title, definition, definitions[definition]) for title, definition in named]
+
+
+@cache
+def file_roles() -> dict[str, str]:
+    """Each file's role, from the list of the text "Code view": "[[a]] and [[b]]: their role" """
+    roles = {}
+    for line in section_text("Code view").splitlines():
+        if line.startswith("* ") and "]]: " in line:
+            role = line.rsplit("]]: ", 1)[1]
+            for name in re.findall(r"\[\[([^\]|]+)", line):
+                roles[name] = role[:1].upper() + role[1:]
+    return roles
+
+
+def code_place_choice(places: list[CodePlace]) -> int | None:
+    """The dropdown of a file's places, "Top of the file" first: the line to go to, when one is chosen"""
+    chosen = None
+    imgui.set_next_item_width(em_size(15))
+    imgui.begin_disabled(not places)  # a file without functions (a shell script)
+    if imgui.begin_combo("##place", CODE.place):
+        for k, place in enumerate([CodePlace(TOP_OF_FILE, "", 0), *places]):
+            if imgui.selectable(f"{place.name}##{k}", place.name == CODE.place)[0]:
+                CODE.place, chosen = place.name, place.line
+            if place.definition:
+                imgui.same_line()
+                imgui.text_disabled(place.definition)
+        imgui.end_combo()
+    imgui.end_disabled()
+    return chosen
+
+
+def file_item(name: str) -> bool:
+    """A file in the dropdown or the list: its name, its role under it, dimmed and wrapped. Returns whether it was
+    chosen."""
+    line, pad = imgui.get_text_line_height(), imgui.get_style().frame_padding
+    role, width = file_roles().get(name, ""), imgui.get_content_region_avail().x
+    role_height = imgui.calc_text_size(role, wrap_width=width).y
+    top_left = imgui.get_cursor_screen_pos()
+    chosen = imgui.selectable(f"##file {name}", name == NAV.file, 0, ImVec2(0, line + role_height + pad.y))[0]
+    draw = imgui.get_window_draw_list()
+    draw.add_text(top_left, imgui.get_color_u32(imgui.Col_.text), name)
+    draw.add_text(imgui.get_font(), imgui.get_font_size(), top_left + ImVec2(0, line),
+                  imgui.get_color_u32(imgui.Col_.text_disabled), role, width)
+    return chosen
+
+
+def files_by_role() -> None:
+    """The demo's files, under their groups: a click on one shows it"""
+    for group, names in FILE_GROUPS:
+        present = [name for name in names if name in SOURCES]
+        if present:
+            imgui.separator_text(group)
+        for name in present:
+            if file_item(name):
+                NAV.file = name
+
+
+def link_chip(top_left: ImVec2, label: str, url: str) -> float:
+    """A small framed link at top_left: a web address, opened as the page's other links are (the browser's tap
+    handler). Returns its width."""
+    pad = imgui.get_style().frame_padding
+    size = imgui.calc_text_size(label) + pad * 2
+    imgui.get_window_draw_list().add_rect_filled(top_left, top_left + size, imgui.get_color_u32(imgui.Col_.button),
+                                                 em_size(0.3))
+    imgui.set_cursor_screen_pos(top_left + pad)
+    rich_md.render_text_as_link(label, url)
+    return size.x
+
+
+def code_header() -> None:
+    """The Code view's title, its links at the right, and one sentence about the files"""
+    arrow = icons_fontawesome_6.ICON_FA_ARROW_UP_RIGHT_FROM_SQUARE
+    chips = [(f"GitHub {arrow}", GITHUB_URL), (f"Playground {arrow}", PLAYGROUND_URL)]
+    style = imgui.get_style()
+    chips_width = sum(imgui.calc_text_size(label).x + 2 * style.frame_padding.x for label, _ in chips)
+    chips_width += style.item_spacing.x * (len(chips) - 1)
+    line_top = imgui.get_cursor_screen_pos()
+    imgui.push_font(None, imgui.get_font_size() * PAGE_NAME_FONT)
+    imgui.text("The demo's code")
+    imgui.pop_font()
+    title_right, after_title = imgui.get_item_rect_max().x, imgui.get_cursor_screen_pos()
+    # At the title's right, where they fit beside it; under it otherwise
+    x = imgui.get_window_pos().x + imgui.get_window_width() - style.window_padding.x - chips_width
+    top = line_top.y if title_right + 2 * style.item_spacing.x <= x else after_title.y
+    for label, url in chips:
+        x += link_chip(ImVec2(x, top), label, url) + style.item_spacing.x
+    chips_bottom = top + imgui.get_frame_height() + style.item_spacing.y
+    imgui.set_cursor_screen_pos(ImVec2(after_title.x, max(after_title.y, chips_bottom)))
     if not IN_BROWSER:
-        dimmed_text(f"On this machine: {HERE}")
-    with imgui_kit.flow("files"):
-        for name in SOURCES:
-            imgui_kit.flow_next()
-            if name == READING.file:
-                accent_button(name)
-            elif imgui.button(name):
-                READING.open(file=name)
-    rich_md.render_file(str(HERE / READING.file))
+        imgui.push_font(None, em_size(0.8))
+        dimmed_text(str(HERE))
+        imgui.pop_font()
+    imgui.push_text_wrap_pos(0.0)
+    dimmed_text(" ".join(section_text("Code view").split("\n\n", 1)[0].split()))
+    imgui.pop_text_wrap_pos()
 
 
-@contextmanager
-def tinted_box(str_id: str) -> Iterator[None]:
-    """A box as wide as the room it has, and as tall as what is drawn in it, on a tint of the accent color"""
-    imgui.push_style_color(imgui.Col_.child_bg, mix(ground(SHEET_CONTRAST), ImVec4(*ACCENT), FACTS_TINT))
-    imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
-    flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y
-    imgui.begin_child(str_id, ImVec2(0, 0), flags)
-    imgui.pop_style_var()
-    imgui.pop_style_color()
-    try:
-        yield
-    finally:
+def files_view(wide: bool) -> None:
+    """Code: the demo's files, one at a time, in an editor that fills the room. The page does not scroll: the editor
+    does. On a phone, a dropdown chooses the file; on a wide window, a list at the editor's left. Another dropdown
+    chooses a place in it. The ::md texts show folded, one line each, until the switch or a tap on one shows them."""
+    code_header()
+    if wide:
+        imgui.begin_child("files", ImVec2(em_size(20), 0))
+        files_by_role()
         imgui.end_child()
-
-
-def best_run(i: int) -> None:
-    """Under a step's title: its best run in the race that the cards show, worked out from the pixels to the speed.
-    Nothing until that run is done."""
-    race = current_race()
-    max_iter, best, speed = race.max_iter(i), race.results[i].best, race.speed(i)
-    if not best or not speed:
-        return
-    with tinted_box("best run"):
-        rich_md.render(f"*Its best run.* The picture has {count_text(WIDTH * HEIGHT)} pixels. Each one is iterated "
-                       f"until it escapes, {max_iter} times at most. That makes **{speed_text(WORK[max_iter])} "
-                       f"iterations**, done in "
-                       f"**{seconds_text(best)}**: {speed_text(speed)} iterations per second.")
+        imgui.same_line()
+        imgui.begin_group()
+    editor, jump_to = CODE.editor, None
+    with imgui_kit.flow("code choices"):
+        if not wide:
+            imgui_kit.flow_next()
+            width = min(imgui.get_content_region_avail().x, em_size(13))
+            imgui.set_next_item_width(width)
+            room = imgui.get_content_region_avail().x
+            imgui.set_next_window_size_constraints(ImVec2(room, 0), ImVec2(room, FILES_MENU_MAX_PX))
+            if imgui.begin_combo("##file", NAV.file):
+                files_by_role()
+                imgui.end_combo()
+        imgui_kit.flow_next()
+        jump_to = code_place_choice(code_places(NAV.file, CODE.shows_texts))
+        imgui_kit.flow_next()
+        texts = shown_file(NAV.file, True).texts
+        imgui.begin_disabled(texts == 0)
+        _, CODE.shows_texts = imgui.checkbox(f"Show the texts ({texts})###show the texts", CODE.shows_texts)
+        imgui.end_disabled()
+        if texts and not CODE.shows_texts and wide:  # on a phone, a row less above the editor
+            imgui_kit.flow_next()
+            imgui.align_text_to_frame_padding()
+            imgui.text_disabled("line numbers: of this view, not of the file")
+    shown = shown_file(NAV.file, CODE.shows_texts)
+    if CODE.file != NAV.file or CODE.texts_shown_in_editor != CODE.shows_texts:
+        opens_first, new_file = not CODE.file, CODE.file != NAV.file
+        editor.set_text(shown.text)
+        if new_file:
+            language = imgui_color_text_edit.TextEditor.lookup_language_by_extension(Path(NAV.file).suffix)
+            editor.set_language(language)
+            editor.set_read_only_enabled(True)
+            editor.set_show_whitespaces_enabled(False)
+            editor.set_palette(imgui_color_text_edit.TextEditor.get_dark_palette())
+            CODE.place = TOP_OF_FILE
+        CODE.file, CODE.texts_shown_in_editor, CODE.cursor_line = NAV.file, CODE.shows_texts, 0
+        places = {place.name: place.line for place in code_places(NAV.file, CODE.shows_texts)}
+        if opens_first and NAV.file == Path(__file__).name:  # at its first opening, the view shows the baseline's code
+            CODE.place = code_places(NAV.file, CODE.shows_texts)[0].name
+        jump_to = jump_to if jump_to is not None else places.get(CODE.place, 0)
+    if jump_to is not None:
+        editor.scroll_to_line(jump_to, imgui_color_text_edit.TextEditor.Scroll.align_top)
+    code_font = rich_md.get_code_font()  # monospace: the editor lays out its text in columns
+    imgui.push_font(code_font.font, code_font.size)
+    editor.render("##code", ImVec2(0, imgui.get_content_region_avail().y))
+    over_text = editor.is_mouse_pos_over_text_area(imgui.get_mouse_pos())
+    if over_text and editor.get_doc_pos_at_mouse_pos(imgui.get_mouse_pos()).line in shown.folded_lines:
+        imgui.set_mouse_cursor(imgui.MouseCursor_.hand)
+    imgui.pop_font()
+    cursor_line = editor.get_main_cursor_position().line
+    if cursor_line != CODE.cursor_line and cursor_line in shown.folded_lines:  # a tap on a folded text: it shows
+        CODE.shows_texts = True
+        CODE.place = TOP_OF_FILE
+        editor.set_text(shown_file(NAV.file, True).text)
+        CODE.texts_shown_in_editor = True
+        editor.scroll_to_line(shown.folded_lines[cursor_line], imgui_color_text_edit.TextEditor.Scroll.align_top)
+        cursor_line = 0
+    CODE.cursor_line = cursor_line
+    if wide:
+        imgui.end_group()
 
 
 def keep_tag_characters(typed: imgui.InputTextCallbackData) -> int:
@@ -1606,72 +2591,248 @@ def keep_tag_characters(typed: imgui.InputTextCallbackData) -> int:
     return 0
 
 
-def own_run_box(own: dict[str, Any] | None) -> None:
-    """This machine's run: what the page tells of the machine, its name, an optional tag, and the button that shares
-    it. The name is the page's guess from the hardware, in a field: the visitor may type a better one."""
-    with tinted_box("own run"):
-        if own is None:
-            rich_md.render("*Your run.* The benchmark is still running.")
-            return
-        rich_md.render(f"*Your run.* {speed_runs.machine_text(own)}")
-        guess = speed_runs.run_from_json(own | {"id": 0, "name": "", "created": ""}).hardware_name()
-        imgui.align_text_to_frame_padding()
-        imgui.text_disabled(icons_fontawesome_6.ICON_FA_PEN)  # the name can be edited: a filled field reads as fixed
-        imgui.same_line()
-        imgui.set_next_item_width(min(imgui.get_content_region_avail().x, em_size(16)))
-        was_typed, typed = imgui.input_text_with_hint("##machine", "a name for this machine", RUNS.name or guess)
-        if was_typed:  # emptied, or typed back as it was: the guess, which the list builds by itself
-            RUNS.name = "" if typed.strip() in ("", guess) else typed.strip()[:speed_runs.MAX_TYPED_NAME]
-        imgui.set_next_item_width(em_size(9))
-        flags = imgui.InputTextFlags_.callback_char_filter | imgui.InputTextFlags_.callback_always
-        _, RUNS.tag = imgui.input_text_with_hint("##tag", "a tag (optional)", RUNS.tag, flags, keep_tag_characters)
-        dimmed_text(f"In the list: {own_as_run(own).shown_name()}")  # plain text: a tag may hold markdown's signs
-        imgui.begin_disabled(RUNS.sending is not None)
-        if accent_button("Send my results"):
-            RUNS.send(own)
-        imgui.end_disabled()
-        imgui.same_line()
-        if RUNS.sending is not None:
-            imgui.text("Sending...")
-        elif RUNS.send_error:
-            imgui.text_colored(ImVec4(1.0, 0.4, 0.4, 1.0), f"Not sent: {RUNS.send_error}")
-        elif RUNS.own_id is not None:
-            imgui.text("Shared. Send again to replace it.")
+@dataclass
+class Participation:
+    """Compare's "Participate?" box: open or closed, on its way, and what this visit sent. It starts closed."""
+    is_open: bool = False
+    since: float | None = None  # when it last started to open or to close (None: never)
+    openness_then: float = 0.0  # how open it was then, from 0 to 1
+    fields_height: float = 0.0  # the height of what it holds, open, at the last frame
+    sending_as: tuple[str, str] | None = None  # the name and the tag of the run on its way to the list
+    sent_as: tuple[str, str] | None = None  # and of the run that this visit sent last
+
+    def openness(self) -> float:
+        """How open it is, from 0 to 1: it opens and closes in OPEN_SECONDS"""
+        if self.since is None or hello_imgui.prefers_reduced_motion():
+            return 1.0 if self.is_open else 0.0
+        share = min(1.0, (imgui.get_time() - self.since) / OPEN_SECONDS)
+        return self.openness_then + ((1.0 if self.is_open else 0.0) - self.openness_then) * share
+
+    def toggle(self, is_open: bool) -> None:
+        """It opens, or closes, from where it is"""
+        self.openness_then, self.is_open, self.since = self.openness(), is_open, imgui.get_time()
+
+
+PARTICIPATION = Participation()
+
+
+def disclosure_arrow(center: ImVec2, openness: float, color: int) -> None:
+    """A small triangle that points right when closed, and down when open: a quarter turn"""
+    angle, size = openness * math.pi / 2, em_size(0.32)
+    cos, sin = math.cos(angle), math.sin(angle)
+    points = [(size, 0.0), (-0.6 * size, -0.8 * size), (-0.6 * size, 0.8 * size)]
+    turned = [ImVec2(center.x + x * cos - y * sin, center.y + x * sin + y * cos) for x, y in points]
+    imgui.get_window_draw_list().add_triangle_filled(turned[0], turned[1], turned[2], color)
+
+
+def participate_line(own: dict[str, Any] | None, openness: float) -> None:
+    """The box's line, always in view: its arrow, "Participate?" and "Nothing is sent before your click" (under it
+    where they do not fit side by side). Once this visit's run is in the list: "✓ Your run is in the list". Before
+    the benchmark ends: a grey arrow, and the line says so. The whole line is the target."""
+    part, style = PARTICIPATION, imgui.get_style()
+    top_left, arrow_room = imgui.get_cursor_screen_pos(), em_size(1.2)
+    arrow_center = top_left + ImVec2(arrow_room / 2, imgui.get_text_line_height() / 2)
+    imgui.dummy(ImVec2(arrow_room, imgui.get_text_line_height()))
+    imgui.same_line(0, 0)
+    if own is None:
+        disclosure_arrow(arrow_center, 0.0, imgui.get_color_u32(imgui.Col_.text_disabled))
+        imgui.text_disabled("Your run: the benchmark is still running")
+        return
+    disclosure_arrow(arrow_center, openness, imgui.get_color_u32(imgui.Col_.text))
+    is_listed = part.sent_as is not None and RUNS.own_id is not None
+    if is_listed and not part.is_open:
+        imgui.text(f"{icons_fontawesome_6.ICON_FA_CHECK}  Your run is in the list")
+    else:
+        hint = "Nothing is sent before your click"
+        imgui.text("Participate?")
+        beside = imgui.calc_text_size(hint).x + 2 * style.item_spacing.x <= imgui.get_content_region_avail().x
+        if beside:
+            imgui.same_line(0, 2 * style.item_spacing.x)
         else:
-            imgui.text("")
-        dimmed_text("What is sent: the speeds, the first line above, the name and the tag. Nothing leaves this "
-                    "machine before your click.")
+            imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + arrow_room)
+        imgui.text_disabled(hint)
+    bottom_right = ImVec2(top_left.x + imgui.get_content_region_avail().x, imgui.get_item_rect_max().y)
+    if area_button("participate?", top_left, bottom_right):
+        part.toggle(not part.is_open)
+    if imgui.is_item_hovered() and imgui.get_io().mouse_source == imgui.MouseSource.mouse:  # a finger has no hover
+        imgui.get_window_draw_list().add_rect_filled(top_left - ImVec2(em_size(0.3), em_size(0.2)),
+                                                     bottom_right + ImVec2(em_size(0.3), em_size(0.2)),
+                                                     imgui.get_color_u32(imgui.Col_.text, 0.07), em_size(0.3))
 
 
-def choice_combo(str_id: str, all_label: str, choices: list[str], current: str) -> str:
-    """A list of choices that drops down, the first one for all of them (its value is ""). Returns the choice."""
-    imgui.set_next_item_width(em_size(9))
-    if imgui.begin_combo(str_id, current or all_label):
-        for choice in ["", *choices]:
-            if imgui.selectable(choice or all_label, choice == current)[0]:
-                current = choice
-        imgui.end_combo()
+def participate_fields(own: dict[str, Any]) -> None:
+    """What the box holds, open: what the page tells of the machine, its name (the page's guess, which the visitor
+    may change) and a tag, what is sent, and the button that sends it. The fields wait while a run is on its way."""
+    part = PARTICIPATION
+    dimmed_text(speed_runs.machine_text(own))
+    imgui.begin_disabled(RUNS.sending is not None)
+    guess = speed_runs.run_from_json(own | {"id": 0, "name": "", "created": ""}).hardware_name()
+    name_width, tag_width = em_size(16), em_size(9)
+    side_by_side = name_width + tag_width + imgui.get_style().item_spacing.x <= imgui.get_content_region_avail().x
+    imgui.set_next_item_width(min(imgui.get_content_region_avail().x, name_width))
+    was_typed, typed = imgui.input_text_with_hint("##machine", "a name for this machine", RUNS.name or guess)
+    if was_typed:  # emptied, or typed back as it was: the guess, which the list builds by itself
+        RUNS.name = "" if typed.strip() in ("", guess) else typed.strip()[:speed_runs.MAX_TYPED_NAME]
+    if side_by_side:
+        imgui.same_line()
+    imgui.set_next_item_width(tag_width)
+    tag_flags = imgui.InputTextFlags_.callback_char_filter | imgui.InputTextFlags_.callback_always
+    _, RUNS.tag = imgui.input_text_with_hint("##tag", "a tag (optional)", RUNS.tag, tag_flags, keep_tag_characters)
+    imgui.end_disabled()
+    dimmed_text("What is sent: the speeds, the line above, the name and the tag. Nothing leaves this machine before "
+                "your click.")
+    is_sent = part.sent_as == (RUNS.name, RUNS.tag) and RUNS.own_id is not None
+    label = "Sending..." if RUNS.sending is not None else "Sent" if is_sent else "Send my run"
+    imgui.begin_disabled(RUNS.sending is not None or is_sent)
+    if accent_button(f"{label}###send my run"):
+        part.sending_as = (RUNS.name, RUNS.tag)
+        RUNS.send(own)
+    imgui.end_disabled()
+    if RUNS.send_error:
+        imgui.text_colored(ImVec4(1.0, 0.45, 0.45, 1.0), f"Not sent: {RUNS.send_error}")
+
+
+def participate(own: dict[str, Any] | None) -> None:
+    """This machine's run, on the accent's tint: "Participate?", a line that opens a box, and the box. Its height
+    grows from 0 to what it holds, and what is below moves down with it. A run sent closes it by itself."""
+    part = PARTICIPATION
+    if part.sending_as is not None and RUNS.sending is None:  # the run arrived, or failed: it stays open then
+        if not RUNS.send_error:
+            part.sent_as = part.sending_as
+            part.toggle(False)
+        part.sending_as = None
+    openness = part.openness() if own is not None else 0.0
+    if 0 < openness < 1:
+        hello_imgui.request_refresh()  # its frames follow each other at once: no idling meanwhile
+    imgui.push_style_color(imgui.Col_.child_bg, hex_color(ACCENT_SOFT))
+    imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
+    imgui.begin_child("participate", ImVec2(0, 0),
+                      imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y)
+    imgui.pop_style_var()
+    imgui.pop_style_color()
+    participate_line(own, openness)
+    if own is not None and openness > 0:
+        flags = imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse
+        imgui.begin_child("participate fields", ImVec2(0, max(1.0, openness * part.fields_height)), 0, flags)
+        top = imgui.get_cursor_pos_y()
+        imgui.spacing()
+        participate_fields(own)
+        part.fields_height = imgui.get_cursor_pos_y() - top
+        imgui.end_child()
+    imgui.end_child()
+
+
+def chip(label: str, is_on: bool) -> bool:
+    """A choice as a chip: rounded, on the accent's tint when it is on. Whether it was tapped."""
+    on_color, off_color = hex_color(ACCENT_SOFT), imgui.get_style_color_vec4(imgui.Col_.frame_bg)
+    for col in (imgui.Col_.button, imgui.Col_.button_hovered, imgui.Col_.button_active):
+        imgui.push_style_color(col, on_color if is_on else off_color)
+    imgui.push_style_color(imgui.Col_.border, ACCENT if is_on else imgui.get_style_color_vec4(imgui.Col_.border))
+    imgui.push_style_var(imgui.StyleVar_.frame_rounding, em_size(1.0))
+    imgui.push_style_var(imgui.StyleVar_.frame_border_size, 1.0)
+    clicked = imgui.button(label)
+    imgui.pop_style_var(2)
+    imgui.pop_style_color(4)
+    return clicked
+
+
+def chips(str_id: str, labels: list[str], current: int) -> int:
+    """Chips in a row that wraps, one of them on: the choice"""
+    with imgui_kit.flow(str_id):
+        for k, label in enumerate(labels):
+            imgui_kit.flow_next()
+            if chip(f"{label}##{str_id}", k == current):
+                current = k
     return current
 
 
-def runs_filters(runs: list[speed_runs.Run]) -> list[speed_runs.Run]:
-    """The plot's kind, and the filters that the plot and the table share, in a row that wraps. Returns the runs
-    that pass the filters."""
-    with imgui_kit.flow("runs filters"):
+def sheet_label(text: str) -> None:
+    """A group's name in the filters' sheet: small, dimmed"""
+    imgui.push_font(None, em_size(0.75))
+    imgui.text_disabled(text.upper())
+    imgui.pop_font()
+
+
+def filters_count() -> int:
+    """How many filters are on"""
+    return sum([LOOK.device != 0, bool(LOOK.runs_in), bool(LOOK.system), bool(LOOK.search.strip())])
+
+
+def filters_text(shown: int, total: int) -> str:
+    """The line that says which runs show"""
+    device = ["every device", "mobiles", "computers"][LOOK.device]
+    searched = f', "{LOOK.search.strip()}"' if LOOK.search.strip() else ""
+    return (f"Showing {shown} of {total} runs: {device}, {LOOK.runs_in or 'every browser'}, "
+            f"{LOOK.system or 'every system'}{searched}.")
+
+
+def filters_sheet(runs: list[speed_runs.Run], wide: bool, chip_corner: ImVec2) -> None:
+    """The filters, in a sheet over the comparison: by device, browser and system, and a search. On a narrow window,
+    it rises from the bottom of the place, over a shade. On a wide one, it drops from its chip. "Done", or a tap
+    out of it, closes it."""
+    if not imgui.is_popup_open("filters"):
+        return
+    assert place_box is not None
+    if wide:
+        imgui.set_next_window_pos(chip_corner, imgui.Cond_.always, ImVec2(1.0, 0.0))
+        imgui.set_next_window_size(ImVec2(em_size(SHEET_EM), 0))
+    else:
+        imgui.get_window_draw_list().add_rect_filled(place_box[0], place_box[1],
+                                                     imgui.get_color_u32((0.0, 0.0, 0.0, 0.45)))
+        imgui.set_next_window_pos(ImVec2(place_box[0].x, place_box[1].y), imgui.Cond_.always, ImVec2(0.0, 1.0))
+        imgui.set_next_window_size(ImVec2(place_box[1].x - place_box[0].x, 0))
+    imgui.push_style_var(imgui.StyleVar_.popup_rounding, em_size(0.9))
+    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(em_size(0.9), em_size(0.7)))
+    is_open = imgui.begin_popup("filters", imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings)
+    imgui.pop_style_var(2)
+    if not is_open:
+        return
+    sheet_label("Devices")
+    LOOK.device = chips("devices", DEVICE_FILTERS, LOOK.device)
+    for label, values, current in (("Browser", sorted({run.runs_in_family() for run in runs}), LOOK.runs_in),
+                                   ("System", sorted({run.system for run in runs}), LOOK.system)):
+        sheet_label(label)
+        choice = chips(label, ["All", *values], values.index(current) + 1 if current in values else 0)
+        chosen = values[choice - 1] if choice else ""
+        if label == "Browser":
+            LOOK.runs_in = chosen
+        else:
+            LOOK.system = chosen
+    sheet_label("Search")
+    imgui.set_next_item_width(min(imgui.get_content_region_avail().x, em_size(16)))
+    _, LOOK.search = imgui.input_text_with_hint("##search", "a machine or a tag", LOOK.search)
+    sheet_label("All runs: the plot")
+    with imgui_kit.flow("plot look"):
         imgui_kit.flow_next()
-        _, kind = accent_switch("##plot kind", int(LOOK.lines), ["Dots", "Lines"])
-        LOOK.lines = kind == 1
+        LOOK.kind = chips("kind", PLOT_KINDS, LOOK.kind)
         imgui_kit.flow_next()
-        _, scale = accent_switch("##plot scale", int(LOOK.linear), ["Log", "Linear"])
-        LOOK.linear = scale == 1
-        imgui_kit.flow_next()
-        _, LOOK.device = accent_switch("##device", LOOK.device, DEVICE_FILTERS)
-        imgui_kit.flow_next()
-        LOOK.runs_in = choice_combo("##runs in", "All browsers", sorted({run.runs_in_family() for run in runs}),
-                                    LOOK.runs_in)
-        imgui_kit.flow_next()
-        LOOK.system = choice_combo("##system", "All systems", sorted({run.system for run in runs}), LOOK.system)
-    return [run for run in runs if LOOK.shows(run)]
+        LOOK.linear = chips("scale", ["Log", "Linear"], int(LOOK.linear)) == 1
+    imgui.spacing()
+    with imgui_ctx.begin_horizontal("sheet end", ImVec2(imgui.get_content_region_avail().x, 0)):
+        imgui.begin_disabled(RUNS.loading is not None)
+        if imgui.button(f"{icons_fontawesome_6.ICON_FA_ARROW_ROTATE_RIGHT}  Load the runs again"):
+            RUNS.load()
+        imgui.end_disabled()
+        imgui.spring(1)
+        if accent_button("Done"):
+            imgui.close_current_popup()
+    imgui.end_popup()
+
+
+def plot_height_over_table(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> float:
+    """The plot's height over the table: RUNS_PLOT_EM, and with few runs, the room the table leaves, up to twice that"""
+    imgui.push_font(None, imgui.get_font_size() * RUNS_TABLE_FONT)
+    table = (len(runs) + (own is not None) + 2) * table_row_height()  # its runs, and about two rows for its titles
+    imgui.pop_font()
+    texts = 4 * imgui.get_text_line_height_with_spacing()  # the lines under the plot
+    room = imgui.get_content_region_avail().y - texts - table
+    return float(np.clip(room, em_size(RUNS_PLOT_EM), em_size(2 * RUNS_PLOT_EM)))
+
+
+def plot_height() -> float:
+    """A plot's height: the room left, with a few lines under it, from RUNS_PLOT_EM to twice that"""
+    room = imgui.get_content_region_avail().y - 4 * imgui.get_text_line_height_with_spacing()
+    return float(np.clip(room, em_size(RUNS_PLOT_EM), em_size(2 * RUNS_PLOT_EM)))
 
 
 def run_line(label: str, speeds: list[float | None], color: tuple[float, float, float, float]) -> None:
@@ -1689,12 +2850,17 @@ def linear_ticks(top: float) -> list[float]:
     return [float(tick) for tick in np.arange(0.0, top, step)]
 
 
-def runs_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
+def runs_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run], height: float) -> None:
     """The speeds across the steps, on a log scale, or a linear one. The shared runs are dots, or lines. This
     machine's run is a line in the accent color, and the run picked in the table a line in orange."""
     flags = implot.Flags_.no_inputs | implot.Flags_.no_menus | implot.Flags_.no_box_select
-    has_room = imgui.get_content_region_avail().x >= em_size(RUNS_PLOT_NAMES_EM)  # for the steps' names in full
-    if not implot.begin_plot("##shared runs plot", ImVec2(-1, em_size(RUNS_PLOT_EM)), flags):
+    is_tight = imgui.get_content_region_avail().x < em_size(RUNS_PLOT_TIGHT_EM)  # even their short names touch
+    imgui.push_font(None, imgui.get_font_size() * (RUNS_TABLE_FONT if is_tight else 1.0))
+    # The steps' names in full where the widest one fits its slot, with a space on each side
+    slot = (imgui.get_content_region_avail().x - em_size(PLOT_LEFT_AXIS_EM)) / len(speed_runs.SPEEDS)
+    has_room = max(imgui.calc_text_size(name).x for name in ("Python", "Threads", "NumPy")) + em_size(1.2) <= slot
+    if not implot.begin_plot("##shared runs plot", ImVec2(-1, height), flags):
+        imgui.pop_font()
         return
     steps = np.arange(len(speed_runs.SPEEDS), dtype=np.float64)
     own_speeds = [own[speed] for speed in speed_runs.SPEEDS] if own is not None else []
@@ -1710,7 +2876,7 @@ def runs_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
         ticks = [10.0 ** power for power in range(6, 14)]
         implot.setup_axis_scale(implot.ImAxis_.y1, implot.Scale_.log10)
         implot.setup_axis_limits(implot.ImAxis_.y1, PLOT_SPEEDS[0], PLOT_SPEEDS[1], implot.Cond_.always)
-    names = ["Python" if has_room else "Py", "NumPy", "JS", "C++", "Threads" if has_room else "Thr.", "Max", "GPU"]
+    names = ["Python" if has_room else "Py", "NumPy", "JS", "C++", "Threads" if has_room else "Thr.", "Tuned", "GPU"]
     assert len(names) == len(steps)  # ImPlot reads a name per tick, and does not check that it has one
     implot.setup_axis_ticks(implot.ImAxis_.x1, steps.tolist(), names, False)
     implot.setup_axis_ticks(implot.ImAxis_.y1, ticks,
@@ -1721,7 +2887,7 @@ def runs_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
         ink = imgui.get_style_color_vec4(imgui.Col_.text)
         crowded = 2 if len(runs) > 300 else 1 if len(runs) > 30 else 0  # the more runs, the fainter each one
         speeds = np.array([[speed or np.nan for speed in run.speeds] for run in runs], np.float64)
-        if LOOK.lines:  # one call for all the lines: a NaN after each run stops its line
+        if LOOK.kind == AS_LINES:  # one call for all the lines: a NaN after each run stops its line
             xs = np.tile(np.append(steps, np.nan), len(runs))
             ys = np.hstack([speeds, np.full((len(runs), 1), np.nan)]).ravel()
             color = ImVec4(ink.x, ink.y, ink.z, (0.55, 0.3, 0.1)[crowded])
@@ -1734,11 +2900,134 @@ def runs_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
                                marker_fill_color=color, marker_line_color=color, line_weight=0.0)
             implot.plot_scatter("Others", xs[~np.isnan(ys)], ys[~np.isnan(ys)], dots)
     picked = next((run for run in runs if run.id == LOOK.picked_id), None)
+    hovered = next((run for run in runs if run.id == LOOK.hovered_id and run is not picked), None)
+    if hovered is not None:
+        run_line(hovered.shown_name(), hovered.speeds, (*PICKED[:3], HOVERED_ALPHA))
     if picked is not None:
         run_line(picked.shown_name(), picked.speeds, PICKED)
     if own is not None:
         run_line("You", own_speeds, ACCENT)
     implot.end_plot()
+    imgui.pop_font()
+
+
+def share_beaten(speed: float, others: list[float]) -> int | None:
+    """Of the other runs' speeds, the share that this speed beats, in percent (None: no other run)"""
+    return round(100 * sum(other < speed for other in others) / len(others)) if others else None
+
+
+def here_marks(crowded: int) -> tuple[implot.Spec, implot.Spec]:
+    """How "You are here" draws the other runs' dots, the fainter the more they are, and this machine's mark"""
+    ink = imgui.get_style_color_vec4(imgui.Col_.text)
+    color, white = ImVec4(ink.x, ink.y, ink.z, (0.8, 0.55, 0.3)[crowded]), ImVec4(1.0, 1.0, 1.0, 1.0)
+    others = implot.Spec(marker=implot.Marker_.circle, marker_size=em_size((0.25, 0.18, 0.13)[crowded]),
+                         marker_fill_color=color, marker_line_color=color, line_weight=0.0)
+    you = implot.Spec(marker=implot.Marker_.circle, marker_size=em_size(0.42), marker_fill_color=ImVec4(*ACCENT),
+                      marker_line_color=white, line_weight=em_size(0.12))
+    return others, you
+
+
+def here_all_steps(own_speeds: list[float | None] | None, runs: list[speed_runs.Run], crowded: int,
+                   height: float) -> None:
+    """You are here, on every step at once: a line per step, on a log scale from its slowest run at the left to its
+    fastest at the right (their speeds under its ends), a dot per run, and this machine's mark, with the share of the
+    other runs that it beats (and its speed, where the room allows). The run picked in the table: an orange ring on
+    each line (a faint one for the run under the mouse). Under the plot, the average of these shares."""
+    width = imgui.get_content_region_avail().x
+    titles = SPEED_TITLES if width >= em_size(RUNS_PLOT_NAMES_EM) else SPEED_SHORT_TITLES
+    with_speed = width >= em_size(HERE_SPEED_EM)
+    rows = np.arange(len(titles), dtype=np.float64)[::-1]  # the first step at the top
+    shares: list[int] = []
+    flags = implot.Flags_.no_inputs | implot.Flags_.no_menus | implot.Flags_.no_box_select | implot.Flags_.no_legend
+    picked = next((run for run in runs if run.id == LOOK.picked_id), None)
+    hovered = next((run for run in runs if run.id == LOOK.hovered_id and run is not picked), None)
+    marked = ((hovered, HOVERED_ALPHA), (picked, 1.0))  # the rings' runs, and how opaque they are
+    rings: list[tuple[speed_runs.Run, float]] = [(run, alpha) for run, alpha in marked if run is not None]
+    ring_xs: list[list[float]] = [[] for _ in rings]
+    ring_ys: list[list[float]] = [[] for _ in rings]
+    if implot.begin_plot("##you are here", ImVec2(-1, height), flags):
+        implot.setup_axes("", "", implot.AxisFlags_.no_decorations, implot.AxisFlags_.no_grid_lines)
+        right = 1.36 if with_speed else 1.24  # room for the shares, and the speeds
+        implot.setup_axis_limits(implot.ImAxis_.x1, -0.06, right, implot.Cond_.always)
+        implot.setup_axis_limits(implot.ImAxis_.y1, -0.6, len(titles) - 0.4, implot.Cond_.always)
+        implot.setup_axis_ticks(implot.ImAxis_.y1, rows[::-1].tolist(), titles[::-1], False)
+        others_spec, you_spec = here_marks(crowded)
+        xs, ys, own_xs, own_ys = [], [], [], []
+        for step, row in enumerate(rows):
+            others = [speed for run in runs if (speed := run.speeds_to_rank()[step])]
+            own = own_speeds[step] if own_speeds else None
+            every = others + ([own] if own else [])
+            if not every:
+                continue
+            slowest, fastest = np.log10(min(every)), np.log10(max(every))
+
+            def place(speed: float, slowest: float = slowest, fastest: float = fastest) -> float:
+                return float((np.log10(speed) - slowest) / (fastest - slowest)) if fastest > slowest else 0.5
+
+            implot.plot_line(f"##line {step}", np.array([0.0, 1.0]), np.array([row, row]),
+                             implot.Spec(line_color=imgui.get_style_color_vec4(imgui.Col_.border)))
+            line_ends(min(every), max(every), float(row))
+            xs += [place(speed) for speed in others]
+            ys += [float(row)] * len(others)
+            share = share_beaten(own, others) if own else None
+            if own:
+                own_xs.append(place(own))
+                own_ys.append(float(row))
+            for k, (run, _) in enumerate(rings):
+                if speed := run.speeds_to_rank()[step]:
+                    ring_xs[k].append(place(speed))
+                    ring_ys[k].append(float(row))
+            if share is not None and own:
+                shares.append(share)
+                implot.plot_text(f"{share}%, {speed_text(own)}" if with_speed else f"{share}%", (1 + right) / 2,
+                                 float(row))
+                if not with_speed:
+                    under_line(speed_text(own), (1 + right) / 2, float(row), 0)
+        if xs:
+            implot.plot_scatter("Others", np.array(xs), np.array(ys), others_spec)
+        for k, (_, alpha) in enumerate(rings):
+            ring = implot.Spec(marker=implot.Marker_.circle, marker_size=em_size(0.42),
+                               marker_fill_color=ImVec4(0, 0, 0, 0), marker_line_color=ImVec4(*PICKED[:3], alpha),
+                               line_weight=em_size(0.12))
+            implot.plot_scatter(f"##ring {k}", np.array(ring_xs[k]), np.array(ring_ys[k]), ring)
+        if own_xs:
+            implot.plot_scatter("You", np.array(own_xs), np.array(own_ys), you_spec)
+        implot.end_plot()
+    if own_speeds is None:
+        dimmed_text("Each line runs from a strategy's slowest run to its fastest, on a log scale. Your mark comes "
+                    "with your run.")
+    elif shares:
+        average = round(sum(shares) / len(shares))
+        imgui.text_wrapped(f"Over these {len(shares)} strategies, you are faster than {average}% of the other runs, "
+                           "on average.")
+        dimmed_text("Each line runs from a strategy's slowest run to its fastest, on a log scale. At its right: the "
+                    "share of the other runs that you beat, and your speed.")
+    else:
+        dimmed_text("No other run to compare with yet.")
+
+
+def under_line(text: str, x: float, row: float, side: int) -> None:
+    """A small dimmed text under a line of You are here, at x: starting there (side 1), ending there (-1), or
+    centered (0)"""
+    imgui.push_font(None, em_size(0.8))
+    implot.push_style_color(implot.Col_.inlay_text, imgui.get_style_color_vec4(imgui.Col_.text_disabled))
+    offset = ImVec2(side * imgui.calc_text_size(text).x / 2, 0.75 * imgui.get_text_line_height())
+    implot.plot_text(text, x, row, offset)
+    implot.pop_style_color()
+    imgui.pop_font()
+
+
+def line_ends(slowest: float, fastest: float, row: float) -> None:
+    """Under a line of You are here, its ends' speeds: the slowest at its left, the fastest at its right"""
+    under_line(speed_text(slowest), 0.0, row, 1)
+    under_line(speed_text(fastest), 1.0, row, -1)
+
+
+def here_plot(own: dict[str, Any] | None, runs: list[speed_runs.Run], height: float) -> None:
+    """You are here: this machine's place among the shared runs that pass the filters, on every step"""
+    own_speeds = own_as_run(own).speeds_to_rank() if own is not None else None
+    crowded = 2 if len(runs) > 300 else 1 if len(runs) > 30 else 0  # the more runs, the fainter each one
+    here_all_steps(own_speeds, runs, crowded, height)
 
 
 def own_as_run(own: dict[str, Any]) -> speed_runs.Run:
@@ -1766,10 +3055,8 @@ def where_it_ran(run: speed_runs.Run) -> str:
 
 
 def unit_color(unit: str) -> int:
-    """A unit's color, on the present theme: blue for the millions, amber for the billions"""
-    background = imgui.get_style_color_vec4(imgui.Col_.window_bg)
-    is_dark = background.x + background.y + background.z < 1.5
-    return imgui.get_color_u32((*UNIT_COLORS[unit][0 if is_dark else 1], 1.0))
+    """A unit's color: blue for the millions, amber for the billions"""
+    return imgui.get_color_u32(hex_color(UNIT_COLORS[unit]))
 
 
 def speed_in_unit(speed: float, unit: str) -> str:
@@ -1785,16 +3072,33 @@ def speed_cell_height() -> float:
     return imgui.get_text_line_height() + (0.15 + BAR_EM) * imgui.get_font_size()
 
 
-def speed_cell(top_left: ImVec2, width: float, speed: float, unit: str, at_right: bool) -> None:
-    """A speed in a table: its number, in its column's unit, and under it a thin bar on its track. The bar is the
-    longer the faster, on one log scale for every column (BAR_SPEEDS): from Python to the GPU, the jump shows as a
-    length. Its color tells the unit. at_right: the number at the right of this width, as numbers in a column."""
+def speed_share(speed: float, fastest: float) -> float:
+    """The length of a speed's bar, as a share of its track: linear, the column's fastest run filling it, so that
+    close speeds look close and a double looks double. A slow speed still shows a little."""
+    return min(1.0, max(0.015, speed / fastest)) if fastest > 0 else 0.015
+
+
+fastest_kept: dict[tuple[Any, ...], tuple[float, ...]] = {}  # by list of runs shown and this machine's run
+
+
+def fastest_per_column(runs: list[speed_runs.Run], own: dict[str, Any] | None) -> tuple[float, ...]:
+    """The fastest speed of each column among the runs shown, this machine's included: the bars' scale. The
+    filters change the runs shown, and so the scale."""
+    own_speeds = tuple(own_as_run(own).speeds) if own is not None else ()
+    key = (id(runs), len(runs), own_speeds)
+    if key not in fastest_kept:
+        fastest_kept.clear()  # one list at a time
+        columns = len(speed_runs.SPEEDS)
+        every = [run.speeds for run in runs] + ([list(own_speeds)] if own_speeds else [])
+        fastest_kept[key] = tuple(max((speeds[k] or 0.0 for speeds in every), default=0.0) for k in range(columns))
+    return fastest_kept[key]
+
+
+def speed_cell(top_left: ImVec2, width: float, number: str, share: float, unit: str) -> None:
+    """A speed in a table: its number, in its column's unit, and under it a thin bar on its track, this share of it
+    long (speed_share). Its color tells the unit."""
     draw, font_size = imgui.get_window_draw_list(), imgui.get_font_size()
-    number = speed_in_unit(speed, unit)
-    x = top_left.x + (width - imgui.calc_text_size(number).x if at_right else 0.0)
-    draw.add_text(ImVec2(x, top_left.y), imgui.get_color_u32(imgui.Col_.text), number)
-    slowest, fastest = np.log10(BAR_SPEEDS)
-    share = float(np.clip((np.log10(speed) - slowest) / (fastest - slowest), 0.015, 1.0))  # a slow one still shows
+    draw.add_text(top_left, imgui.get_color_u32(imgui.Col_.text), number)
     bar_top = top_left.y + imgui.get_text_line_height() + 0.15 * font_size
     bar_bottom, rounding = bar_top + BAR_EM * font_size, 0.07 * font_size
     draw.add_rect_filled(ImVec2(top_left.x, bar_top), ImVec2(top_left.x + width, bar_bottom),
@@ -1803,150 +3107,106 @@ def speed_cell(top_left: ImVec2, width: float, speed: float, unit: str, at_right
                          unit_color(unit), rounding)
 
 
-def sort_from_slanted_title(slanted: range, sorted_column: int, direction: imgui.SortDirection) -> None:
-    """A click on a slanted title sorts by its column: the fastest first, then the slowest first, then no more.
-    Dear ImGui sorts from the row under these titles only. Called inside the table, once its titles are drawn.
-    slanted: the columns with a slanted title. sorted_column, direction: the table's present sort (-1: none)."""
-    column = imgui.table_get_hovered_column()  # under a slanted title, it follows the slant
-    is_over_slanted_titles = imgui.internal.table_get_hovered_row() == 0  # their row is the table's first
-    if not (is_over_slanted_titles and imgui.is_mouse_clicked(0) and column in slanted):
-        return
-    order = [imgui.SortDirection.descending, imgui.SortDirection.ascending, imgui.SortDirection.none]
-    following = order[(order.index(direction) + 1) % len(order)] if column == sorted_column else order[0]
-    imgui.internal.table_set_column_sort_direction(column, following, False)
-
-
-def runs_table(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
-    """The runs in a table, a machine per row: its name, over its system and its browser, then its speeds, each
-    over its bar. A column has one unit, told in its title: its cells hold numbers only. This machine's run comes
-    first, shared or not. A click on another row picks its run: the plot draws its line. The speeds' titles are
-    slanted, over columns as narrow as a speed, and the Machine column takes the room they leave. A click on a title
-    sorts the table."""
-    flags = (imgui.TableFlags_.sortable | imgui.TableFlags_.sort_tristate | imgui.TableFlags_.row_bg
-             | imgui.TableFlags_.borders_inner | imgui.TableFlags_.no_borders_in_body | imgui.TableFlags_.scroll_y
-             | imgui.TableFlags_.sizing_fixed_fit)
-    height = max(imgui.get_content_region_avail().y, em_size(RUNS_TABLE_EM))
-    if not imgui.begin_table("##shared runs", 1 + len(SPEED_TITLES) + 1, flags, ImVec2(0, height)):
-        return
-    imgui.table_setup_scroll_freeze(0, 2)  # the titles stay in view: the slanted ones, and the row under them
-    imgui.table_setup_column("Machine", imgui.TableColumnFlags_.width_stretch)
-    speed_flags = (imgui.TableColumnFlags_.angled_header | imgui.TableColumnFlags_.no_resize
-                   | imgui.TableColumnFlags_.prefer_sort_descending | imgui.TableColumnFlags_.width_fixed)
-    titles = [f"{title} ({unit}/s)" for title, unit in zip(SPEED_TITLES, SPEED_UNITS_IN_TABLE, strict=True)]
-    speed_width = imgui.calc_text_size(count_text(8880)).x  # the widest number: four digits
-    for title in titles:
-        imgui.table_setup_column(title, speed_flags, speed_width)
-    # An empty last column: the last slanted title leans over it, by less than the longest title's width
-    imgui.table_setup_column("", imgui.TableColumnFlags_.width_fixed | imgui.TableColumnFlags_.no_resize
-                             | imgui.TableColumnFlags_.no_sort,
-                             max(imgui.calc_text_size(title).x for title in titles))
-    # The slanted titles, each in the color of its column's unit (imgui.table_angled_headers_row() draws them all
-    # in the text's color)
-    ground_color = imgui.get_color_u32(imgui.Col_.table_header_bg)
-    slanted = [imgui.internal.TableHeaderData(1 + k, unit_color(unit), ground_color, ground_color)
-               for k, unit in enumerate(SPEED_UNITS_IN_TABLE)]
-    try:
-        imgui.internal.table_angled_headers_row_ex(imgui.get_id("##slanted titles"),
-                                                   imgui.get_style().table_angled_headers_angle, 0.0, slanted)
-    except TypeError:  # imgui-bundle 1.93.101 and older: the call takes one title, not a list
-        imgui.table_angled_headers_row()  # the titles in the text's color
-    imgui.table_headers_row()
-
-    runs = list(runs)
-    sorted_column, direction = -1, imgui.SortDirection.none  # as the server lists them: the newest first
-    specs = imgui.table_get_sort_specs()
-    if specs is not None and specs.specs_count > 0:
-        spec = specs.get_specs(0)
-        sorted_column, direction = spec.column_index, spec.get_sort_direction()
-        by_name = lambda run: run.shown_name().lower()  # noqa: E731
-        by_speed = lambda run: run.speeds[sorted_column - 1] or 0.0  # noqa: E731
-        runs.sort(key=by_name if sorted_column == 0 else by_speed, reverse=direction == imgui.SortDirection.descending)
-    sort_from_slanted_title(range(1, 1 + len(SPEED_TITLES)), sorted_column, direction)
-    if own is not None:
-        runs.insert(0, own_as_run(own))
-
-    line_height, text = imgui.get_text_line_height(), imgui.get_style_color_vec4(imgui.Col_.text)
-    ink = imgui.get_color_u32(text)
-    faint_ink = imgui.get_color_u32(ImVec4(text.x, text.y, text.z, 0.65 * text.w))  # under the name: still easy to read
-    clipper = imgui.ListClipper()  # only the rows in view are drawn: the list can hold a thousand
-    clipper.begin(len(runs))
-    while clipper.step():
-        for row in range(clipper.display_start, clipper.display_end):
-            run, is_own = runs[row], own is not None and row == 0
-            imgui.table_next_row()
-            imgui.table_next_column()
-            corner, width = imgui.get_cursor_screen_pos(), imgui.get_content_region_avail().x
-            two_lines = ImVec2(0, 2 * line_height)
-            if is_own:
-                tint = mix(ground(SHEET_CONTRAST), ImVec4(*ACCENT), 2 * FACTS_TINT)
-                imgui.table_set_bg_color(imgui.TableBgTarget_.row_bg0, imgui.get_color_u32(tint))
-                imgui.dummy(ImVec2(width, two_lines.y))
-            elif imgui.selectable(f"##{run.id}", run.id == LOOK.picked_id, imgui.SelectableFlags_.span_all_columns,
-                                  two_lines)[0]:
-                LOOK.picked_id = None if run.id == LOOK.picked_id else run.id
-            # The machine's two lines are drawn over its row, which is one item to click
-            draw_list = imgui.get_window_draw_list()
-            draw_list.add_text(corner, ink, fitting(("You: " if is_own else "") + run.shown_name(), width))
-            draw_list.add_text(corner + ImVec2(0, line_height), faint_ink, fitting(where_it_ran(run), width))
-            for speed, unit in zip(run.speeds, SPEED_UNITS_IN_TABLE, strict=True):
-                imgui.table_next_column()
-                if speed:  # beside the middle of the machine's two lines
-                    centered = imgui.get_cursor_screen_pos() + ImVec2(0, (two_lines.y - speed_cell_height()) / 2)
-                    speed_cell(centered, imgui.get_content_region_avail().x, speed, unit, at_right=True)
-    imgui.end_table()
-
-
-def two_line_columns(width: float) -> tuple[list[str], list[float]]:
-    """The titles of the two-line table's columns, and its columns' edges, from the table's left: where each one
-    starts, then where the last one ends. The full titles where they fit, else the short ones. A column gets the
-    room of its title with a sort mark, or of a speed, then its share of what is left."""
+def two_line_columns(width: float, shape: tuple[list[str], bool] | None = None
+                     ) -> tuple[list[str], bool, list[float]]:
+    """The two-line table's columns, in this width: their titles, whether a title's unit stands under it (else after
+    it, on its line), and the columns' edges from the table's left (where each one starts, then where the last one
+    ends). The full titles with their units on one line where they fit, else the units under them, else under the
+    short titles. A column gets the room of its title with a sort mark, or of a speed, then its share of what is
+    left. shape: the titles and the units' place, when they are already chosen (for another width)."""
     font_size = imgui.get_font_size()
     speed_room = imgui.calc_text_size(count_text(8880)).x + 0.6 * font_size
-    for titles in (SPEED_TITLES, SPEED_SHORT_TITLES):
-        rooms = [max(imgui.calc_text_size(title).x + SORT_MARK_EM * font_size, speed_room) for title in titles]
+    mark, space = SORT_MARK_EM * font_size, imgui.calc_text_size(" ").x
+    unit_width = max(imgui.calc_text_size(f"{unit}/s").x for unit in UNIT_SIZES)
+    shapes = [shape] if shape else [(SPEED_TITLES, False), (SPEED_TITLES, True), (SPEED_SHORT_TITLES, True)]
+    for titles, unit_under in shapes:
+        title_rooms = [imgui.calc_text_size(title).x + (0.0 if unit_under else space + unit_width) for title in titles]
+        rooms = [max(room + mark, unit_width, speed_room) for room in title_rooms]
         if sum(rooms) <= width:
             break
     edges = [0.0]
     for room in rooms:
         edges.append(edges[-1] + room * width / sum(rooms))
-    return titles, edges
+    return titles, unit_under, edges
 
 
-def sort_titles(titles: list[str], edges: list[float]) -> None:
-    """The titles of the two-line table, one per step, each in the color of its column's unit. A click on one sorts
-    by its step: the fastest first, then the slowest first, then no more. A triangle after the title tells the
-    order."""
-    left = imgui.get_cursor_pos_x()
+def sort_titles(titles: list[str], unit_under: bool, edges: list[float]) -> None:
+    """The titles of the two-line table, one per step, each with its column's unit ("Python M/s"), in the unit's
+    color. unit_under: the unit stands under its title. A click on a title sorts by its step: the fastest first,
+    then the slowest first, then no more. A triangle after the title tells the order."""
+    left, line = imgui.get_cursor_pos_x(), imgui.get_text_line_height()
+    draw = imgui.get_window_draw_list()
     for step, title in enumerate(titles):
         if step > 0:
             imgui.same_line()
         imgui.set_cursor_pos_x(left + edges[step])
-        corner = imgui.get_cursor_screen_pos()
-        imgui.push_style_color(imgui.Col_.text, unit_color(SPEED_UNITS_IN_TABLE[step]))
-        was_clicked = imgui.selectable(f"{title}##sort", False, 0, ImVec2(edges[step + 1] - edges[step], 0))[0]
-        imgui.pop_style_color()
-        if was_clicked:
+        corner, unit = imgui.get_cursor_screen_pos(), SPEED_UNITS_IN_TABLE[step]
+        size = ImVec2(edges[step + 1] - edges[step], (2 if unit_under else 1) * line)
+        if imgui.selectable(f"##sort {step}", False, 0, size)[0]:
             if LOOK.sort_step != step:
                 LOOK.sort_step, LOOK.fastest_first = step, True
             elif LOOK.fastest_first:
                 LOOK.fastest_first = False
             else:
                 LOOK.sort_step = None
+        # The title and its unit are drawn over the item that takes the click
+        title_end = corner.x + imgui.calc_text_size(title).x
+        unit_at = ImVec2(corner.x, corner.y + line) if unit_under else ImVec2(title_end + imgui.calc_text_size(" ").x,
+                                                                             corner.y)
+        draw.add_text(corner, unit_color(unit), title)
+        draw.add_text(unit_at, unit_color(unit), f"{unit}/s")
         if LOOK.sort_step == step:  # the triangle points down when the fastest come first
             half = 0.22 * imgui.get_font_size()
-            x = corner.x + imgui.calc_text_size(title).x + 0.5 * SORT_MARK_EM * imgui.get_font_size()
-            y = corner.y + 0.5 * imgui.get_text_line_height()
+            first_line_end = title_end if unit_under else unit_at.x + imgui.calc_text_size(f"{unit}/s").x
+            x = first_line_end + 0.5 * SORT_MARK_EM * imgui.get_font_size()
+            y = corner.y + 0.5 * line
             points = ([ImVec2(x - half, y - half), ImVec2(x + half, y - half), ImVec2(x, y + half)]
                       if LOOK.fastest_first else
                       [ImVec2(x - half, y + half), ImVec2(x, y - half), ImVec2(x + half, y + half)])
-            imgui.get_window_draw_list().add_triangle_filled(points[0], points[1], points[2],
-                                                             imgui.get_color_u32(imgui.Col_.text))
+            draw.add_triangle_filled(points[0], points[1], points[2], imgui.get_color_u32(imgui.Col_.text))
+
+
+@dataclass
+class RowTexts:
+    """A machine's texts in the table, laid out for a width and a font: what changes only with its run"""
+    name: str  # what the machine is, given way to where it ran, at the room's width
+    name_width: float
+    where: str  # where it ran: its system, and its browser or its Python
+    speeds: list[tuple[int, str, float]]  # for each step with a speed: the step, its number, its bar's share
+
+
+row_texts_kept: dict[tuple[Any, ...], RowTexts] = {}  # by run, width and font: the table lays them out once
+
+
+def row_texts(run: speed_runs.Run, is_own: bool, width: float, fastest: tuple[float, ...]) -> RowTexts:
+    """A machine's texts in the table, as kept until its run, the table's width, its font or the bars' scale (the
+    fastest run of each column) changes"""
+    name = ("You: " if is_own else "") + run.shown_name()
+    key = (name, run.id, tuple(run.speeds), where_it_ran(run), width, imgui.get_font_size(), fastest)
+    texts = row_texts_kept.get(key)
+    if texts is None:
+        if len(row_texts_kept) > 4000:  # a page left open for long: widths and fonts tried, runs come and go
+            row_texts_kept.clear()
+        where = f", {where_it_ran(run)}"
+        fitted = fitting(name, width - imgui.calc_text_size(where).x)  # the name gives way: the rest is short
+        speeds = [(step, speed_in_unit(speed, SPEED_UNITS_IN_TABLE[step]), speed_share(speed, fastest[step]))
+                  for step, speed in enumerate(run.speeds) if speed]
+        texts = row_texts_kept[key] = RowTexts(fitted, imgui.calc_text_size(fitted).x, where, speeds)
+    return texts
+
+
+def table_row_height() -> float:
+    """The height of a machine in the table, in the current font: its name's line, then its speeds over their bars"""
+    return imgui.get_text_line_height() + speed_cell_height() + 0.5 * imgui.get_font_size()
 
 
 def runs_two_lines(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> None:
     """The runs, two lines per machine: what it is, then its speeds under the steps' titles, each over its bar. A
     title's color tells its column's unit. Nothing scrolls sideways, whatever the window's width. This machine's run
-    comes first, shared or not. A click on another machine picks its run: the plot draws its line."""
+    comes first, shared or not. A click on another machine picks its run: the plot draws its line; under the mouse,
+    a machine shows its frame, and the plot draws its run faintly. The table fills the room left, TABLE_LEAST_RUNS
+    high at least, and ends after its last run. Under it, a line says how its bars are scaled."""
+    fastest = fastest_per_column(runs, own)
     runs = list(runs)
     if LOOK.sort_step is not None:  # else as the server lists them: the newest first
         step = LOOK.sort_step
@@ -1955,13 +3215,19 @@ def runs_two_lines(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> No
         runs.insert(0, own_as_run(own))
 
     line_height, margin = imgui.get_text_line_height(), 0.25 * imgui.get_font_size()
-    row_height = line_height + speed_cell_height() + 2 * margin
-    titles_height = imgui.get_text_line_height_with_spacing()
-    height = max(imgui.get_content_region_avail().y - titles_height, em_size(RUNS_TABLE_EM))
+    row_height = table_row_height()
+    # The titles' shape is chosen for the width that a scroll bar would leave: it decides their height
+    narrowest = imgui.get_content_region_avail().x - imgui.get_style().scrollbar_size
+    titles, unit_under, _ = two_line_columns(narrowest)
+    titles_height = (2 if unit_under else 1) * line_height + imgui.get_style().item_spacing.y
+    note_height = imgui.get_text_line_height_with_spacing()  # the bars' line, under the table
+    every_run = len(runs) * row_height
+    room = imgui.get_content_region_avail().y - titles_height - note_height
+    height = min(every_run, max(room, TABLE_LEAST_RUNS * row_height))
     scroll_bar = imgui.get_style().scrollbar_size if len(runs) * row_height > height else 0.0
     width = imgui.get_content_region_avail().x - scroll_bar
-    titles, edges = two_line_columns(width)
-    sort_titles(titles, edges)
+    _, _, edges = two_line_columns(width, (titles, unit_under))
+    sort_titles(titles, unit_under, edges)
 
     text = imgui.get_style_color_vec4(imgui.Col_.text)
     ink = imgui.get_color_u32(text)
@@ -1969,8 +3235,9 @@ def runs_two_lines(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> No
     own_ground = imgui.get_color_u32(mix(ground(SHEET_CONTRAST), ImVec4(*ACCENT), 2 * FACTS_TINT))
     other_ground = imgui.get_color_u32(imgui.Col_.table_row_bg_alt)  # under one machine out of two
     imgui.push_style_var(imgui.StyleVar_.item_spacing, ImVec2(0, 0))  # the machines touch each other
-    imgui.begin_child("##shared runs, two lines", ImVec2(0, height))
+    imgui.begin_child("##shared runs, two lines", ImVec2(0, max(height, 1.0)))
     draw_list = imgui.get_window_draw_list()
+    LOOK.hovered_id = None
     clipper = imgui.ListClipper()  # only the machines in view are drawn: the list can hold a thousand
     clipper.begin(len(runs), row_height)
     while clipper.step():
@@ -1981,51 +3248,75 @@ def runs_two_lines(own: dict[str, Any] | None, runs: list[speed_runs.Run]) -> No
                 draw_list.add_rect_filled(corner, corner + size, own_ground if is_own else other_ground)
             if is_own:
                 imgui.dummy(size)
-            elif imgui.selectable(f"##{run.id}", run.id == LOOK.picked_id, 0, size)[0]:
-                LOOK.picked_id = None if run.id == LOOK.picked_id else run.id
+            else:
+                if imgui.selectable(f"##{run.id}", run.id == LOOK.picked_id, 0, size)[0]:
+                    LOOK.picked_id = None if run.id == LOOK.picked_id else run.id
+                if imgui.is_item_hovered() and imgui.get_io().mouse_source == imgui.MouseSource.mouse:
+                    LOOK.hovered_id = run.id
+                    draw_list.add_rect(corner, corner + size, imgui.get_color_u32(imgui.Col_.text, 0.6))
             # The texts are drawn over the machine's two lines, which are one item to click
-            where = f", {where_it_ran(run)}"
-            name = ("You: " if is_own else "") + run.shown_name()
-            name = fitting(name, width - imgui.calc_text_size(where).x)  # the name gives way: the rest is short
-            draw_list.add_text(corner + ImVec2(0, margin), ink, name)
-            draw_list.add_text(corner + ImVec2(imgui.calc_text_size(name).x, margin), faint_ink, where)
-            for step, speed in enumerate(run.speeds):
-                if speed:
-                    at = corner + ImVec2(edges[step], margin + line_height)
-                    speed_cell(at, edges[step + 1] - edges[step] - 2 * margin, speed, SPEED_UNITS_IN_TABLE[step],
-                               at_right=False)
+            texts = row_texts(run, is_own, width, fastest)
+            draw_list.add_text(corner + ImVec2(0, margin), ink, texts.name)
+            draw_list.add_text(corner + ImVec2(texts.name_width, margin), faint_ink, texts.where)
+            for step, number, share in texts.speeds:
+                at = corner + ImVec2(edges[step], margin + line_height)
+                speed_cell(at, edges[step + 1] - edges[step] - 2 * margin, number, share, SPEED_UNITS_IN_TABLE[step])
     imgui.end_child()
     imgui.pop_style_var()
+    dimmed_text("Each bar is to scale within its column: the longest is the column's fastest run.")
 
 
-def runs_view() -> None:
-    """The comparison with other machines: this machine's run, which a button shares, then the runs that others
-    shared, in a plot and in a table"""
+runs_shown_kept: dict[tuple[Any, ...], tuple[list[speed_runs.Run], list[speed_runs.Run]]] = {}  # by list and filters
+
+
+def runs_shown() -> tuple[list[speed_runs.Run], list[speed_runs.Run]]:
+    """The shared runs but this machine's former one (its present run shows), and those of them that pass the filters:
+    kept until the list or a filter changes"""
+    key = (id(RUNS.runs), len(RUNS.runs), RUNS.own_id, LOOK.device, LOOK.runs_in, LOOK.system, LOOK.search)
+    if key not in runs_shown_kept:
+        runs_shown_kept.clear()  # one list at a time
+        others = [run for run in RUNS.runs if run.id != RUNS.own_id]
+        runs_shown_kept[key] = others, [run for run in others if LOOK.shows(run)]
+    return runs_shown_kept[key]
+
+
+def runs_view(wide: bool) -> None:
+    """The comparison with other machines: this machine's run in a line, with its button to share it, then the
+    view of the runs that others shared, chosen with a switch: You are here, All runs, or Table. Their filters are
+    in a sheet."""
     rich_md.render("### Compare with other machines")
     own = own_run()
-    own_run_box(own)
-    others = [run for run in RUNS.runs if run.id != RUNS.own_id]  # this machine's former run: the present one shows
-    shown = runs_filters(others)
-    runs_plot(own, shown)
-    imgui.begin_disabled(RUNS.loading is not None)
-    if imgui.button(icons_fontawesome_6.ICON_FA_ARROW_ROTATE_RIGHT + "##load the runs again"):
-        RUNS.load()
-    imgui.end_disabled()
-    imgui.same_line()
-    imgui.set_next_item_width(min(imgui.get_content_region_avail().x, em_size(16)))
-    _, LOOK.search = imgui.input_text_with_hint("##search", "Search a machine", LOOK.search)
+    participate(own)
+    others, shown = runs_shown()
+    count = filters_count()
+    filters_label = f"Filters ({count})" if count else "Filters"
+    with imgui_kit.flow("views"):  # the chip goes under the switch where they do not fit side by side
+        imgui_kit.flow_next()
+        _, LOOK.view = accent_switch("##view", LOOK.view, COMPARE_VIEWS)
+        imgui_kit.flow_next()
+        with imgui_kit.aligned_group("filters chip", 1.0):  # at the right of its line
+            wants_filters = chip(f"{filters_label}###filters", count > 0)  # ###: one id, whatever the count
+            chip_corner = ImVec2(imgui.get_item_rect_max().x, imgui.get_item_rect_max().y)
+    if wants_filters:
+        imgui.open_popup("filters")  # out of the layout, which has an id of its own: in the sheet's id stack
     if RUNS.load_error:
         dimmed_text(f"The shared runs are not available for now ({RUNS.load_error}).")
     else:
-        dimmed_text(f"{len(shown)} of {len(others)} machines, and you. Speeds in iterations per second: M for "
-                    "millions, G for billions. A click on a title sorts the table, a click on a row draws its line.")
-    has_room_for_table = imgui.get_content_region_avail().x >= em_size(RUNS_TABLE_MIN_EM)
-    imgui.push_font(None, imgui.get_font_size() * RUNS_TABLE_FONT)
-    if has_room_for_table:
-        runs_table(own, shown)
-    else:
+        dimmed_text(filters_text(len(shown), len(others)))
+    with_table = wide and LOOK.view != TABLE_VIEW  # a wide window: the table under the plot
+    if LOOK.view != TABLE_VIEW:
+        height = plot_height_over_table(own, shown) if with_table else plot_height()
+        if LOOK.view == HERE_VIEW:
+            here_plot(own, shown, height)
+        else:
+            runs_plot(own, shown, height)
+            dimmed_text("Each dot is a shared run. Yours is the blue line" +
+                        (", and the run picked in the table the orange one." if LOOK.picked_id else "."))
+    if LOOK.view == TABLE_VIEW or with_table:
+        imgui.push_font(None, imgui.get_font_size() * RUNS_TABLE_FONT)
         runs_two_lines(own, shown)
-    imgui.pop_font()
+        imgui.pop_font()
+    filters_sheet(others, wide, chip_corner)
 
 
 def read_source(path: str) -> str | None:
@@ -2038,7 +3329,7 @@ def read_source(path: str) -> str | None:
 def step_text(section: str) -> list[tuple[bool, str]]:
     """A step's text, cut at its code blocks: its parts in order, each with whether it is code. A step's page draws
     the prose in a column, and the code across the window."""
-    markdown = rich_md.resolve_transclusions(f"![[#{section}]]", read_source, __file__)
+    markdown = section_text(section)
     parts: list[tuple[bool, str]] = []
     lines: list[str] = []
     fence = ""  # inside a code block: the backticks that opened it
@@ -2064,6 +3355,35 @@ def step_text(section: str) -> list[tuple[bool, str]]:
     return parts
 
 
+overflowed_at_last_frame: dict[int, bool] = {}  # per scrolling area (its ImGui id): was its content taller than it?
+SCROLLBAR_COLORS = (imgui.Col_.scrollbar_bg, imgui.Col_.scrollbar_grab, imgui.Col_.scrollbar_grab_hovered,
+                    imgui.Col_.scrollbar_grab_active)
+
+
+@contextmanager
+def scrolling_area_keeping_its_width(str_id: str, size: ImVec2, child_flags: int = 0) -> Iterator[None]:
+    """A child window that scrolls, with its scrollbar's room always kept (empty while nothing overflows). Its width
+    never changes, so a text that wraps cannot make the scrollbar come and go at each frame."""
+    area_id = imgui.get_id(str_id)
+    overflowed = overflowed_at_last_frame.get(area_id, False)
+    if not overflowed:
+        for color in SCROLLBAR_COLORS:
+            imgui.push_style_color(color, ImVec4(0, 0, 0, 0))
+    imgui.begin_child(str_id, size, child_flags, imgui.WindowFlags_.always_vertical_scrollbar)
+    if not overflowed:
+        imgui.pop_style_color(len(SCROLLBAR_COLORS))
+    try:
+        yield
+    finally:
+        overflowed_at_last_frame[area_id] = imgui.get_scroll_max_y() > 0
+        imgui.end_child()
+
+
+def center_next(width: float) -> None:
+    """The next item, `width` wide, centered in the room left on its line"""
+    imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + max(0.0, (imgui.get_content_region_avail().x - width) / 2))
+
+
 @contextmanager
 def text_column(str_id: str) -> Iterator[None]:
     """A column for a text to read: PROSE_EM wide where the window has the room, and as tall as what is drawn in it"""
@@ -2075,306 +3395,333 @@ def text_column(str_id: str) -> Iterator[None]:
         imgui.end_child()
 
 
-def step_card(i: int) -> None:
-    """On a step's page: its picture and its figures, as on its card. The cards are out of view while one reads."""
-    step, result, width = STEPS[i], current_race().results[i], em_size(STEP_CARD_EM)
-    with imgui_ctx.begin_vertical(f"step card {i}"):
-        if step.on_gpu and GPU is not None:
-            imgui.image(imgui.ImTextureRef(GPU.texture_id), (width, width * HEIGHT / WIDTH))
-        else:  # its picture may still fill in: the race goes on behind the page
-            immvision.image_display(f"##page {step.name}", result.rgb, (int(width), 0),
-                                    refresh_image=current_race().running() is not None)
-        lack = step_lack(step)
-        speedup, speed = card_figures(BENCHMARK, i, SPEED_UNITS[0])
-        imgui.push_font(None, em_size(SPEEDUP_FONT))
-        imgui.text(lack.in_short if lack else speedup)
-        imgui.pop_font()
-        imgui.text(lack.reason if lack else speed)
-    pad = ImVec2(em_size(CARD_PAD_EM), em_size(CARD_PAD_EM))
-    imgui.get_window_draw_list().add_rect(imgui.get_item_rect_min() - pad, imgui.get_item_rect_max() + pad,
-                                          imgui.get_color_u32(imgui.Col_.border), em_size(0.4))
+# The highlighting of code, by a code block's language ("```javascript") or a file's suffix ("js")
+SNIPPET_LANGUAGES = {"python": immapp.snippets.SnippetLanguage.python, "py": immapp.snippets.SnippetLanguage.python,
+                     "cpp": immapp.snippets.SnippetLanguage.cpp, "glsl": immapp.snippets.SnippetLanguage.glsl,
+                     "javascript": immapp.snippets.SnippetLanguage.javascript,
+                     "js": immapp.snippets.SnippetLanguage.javascript, "sh": immapp.snippets.SnippetLanguage.shell}
+step_files_shown: dict[int, str] = {}  # per step: the file of its own that its page shows ("": its first one)
 
 
-def step_page(i: int, wide: bool) -> None:
-    """A step's page: its best run, then its text in a column, and its code across the window. On a wide window,
-    the step's card sits beside the start of the text."""
+@dataclass
+class CodeSize:
+    """The code's size on the strategies' pages, which the bar's A- and A+ set: one for every page, kept in memory"""
+    index: int = len(CODE_SIZES) - 1  # in CODE_SIZES
+    changed_at: float | None = None  # when A- or A+ was last tapped (imgui.get_time()): the new size shows a moment
+
+
+CODE_SIZE = CodeSize()
+
+
+def code_block(code: str, language: str) -> None:
+    """Code at its full height, across the room, at the size the bar's A- and A+ set: the page scrolls, never the
+    code (sideways only)"""
+    highlight = SNIPPET_LANGUAGES.get(language, immapp.snippets.SnippetLanguage.plain_text)
+    data = immapp.snippets.SnippetData(code, highlight, show_cursor_position=False, max_height_in_lines=0)
+    # The snippet pushes the code's font itself: a smaller font scale shrinks it, its buttons with it. Our own
+    # push and pop keep the page's font: its size is computed again at the pop, with the scale restored.
+    style = imgui.get_style()
+    unscaled = style.font_scale_main
+    imgui.push_font(None, 0.0)
+    style.font_scale_main = unscaled * CODE_SIZES[CODE_SIZE.index]
+    immapp.snippets.show_code_snippet(data, imgui.get_content_region_avail().x)
+    style.font_scale_main = unscaled
+    imgui.pop_font()
+
+
+def fenced_code_block(markdown: str) -> None:
+    """A fenced code block of a step's text (```cpp ... ```), at its full height"""
+    lines = markdown.splitlines()
+    fence = lines[0][:len(lines[0]) - len(lines[0].lstrip("`"))]
+    end = -1 if lines[-1].strip() == fence else len(lines)
+    code_block("\n".join(lines[1:end]), lines[0].lstrip("`").strip())
+
+
+def step_header(i: int) -> None:
+    """At the top of a step's page: its picture and, beside it, its gain over plain Python, its speed, and the time of
+    its picture in the benchmark"""
+    step, result = STEPS[i], BENCHMARK.results[i]
+    width = min(em_size(STEP_CARD_EM), STEP_PICTURE_SHARE * imgui.get_content_region_avail().x)
+    if step.on_gpu and GPU is not None:
+        imgui.image(imgui.ImTextureRef(GPU.texture_id), (width, width * HEIGHT / WIDTH))
+    else:  # its picture may still fill in: the race goes on behind the page
+        shown = current_race().results[i]
+        immvision.image_display(f"##page {step.name}", shown.rgb, (int(width), 0),
+                                refresh_image=current_race().running() is not None)
+    imgui.same_line(0, em_size(1))
+    imgui.begin_group()
+    lack = step_lack(step)
+    speedup, speed = card_figures(BENCHMARK, i, SPEED_UNITS[0])
+    imgui.push_font(None, em_size(SPEEDUP_FONT))
+    imgui.text(lack.in_short if lack else speedup)
+    imgui.pop_font()
+    imgui.push_text_wrap_pos(0.0)
+    dimmed_text(lack.reason if lack else speed)
+    if result.best and not lack:
+        dimmed_text(f"the picture in {seconds_text(result.best)}")
+    imgui.pop_text_wrap_pos()
+    imgui.end_group()
+
+
+def step_page(i: int) -> None:
+    """A step's page, in one scroll: its picture and its figures, its four points (folded), its text with its code
+    (open), then the files of its own, one at a time. The code shows at its full height. Its text, narrower than
+    its code, starts at the same left edge."""
     step, parts = STEPS[i], step_text(STEPS[i].section)
-    opening = 1 if parts and not parts[0][0] else 0  # the parts before the first code block: one text, or none
-    imgui.dummy(ImVec2(0, em_size(CARD_PAD_EM)))  # the room of the card's frame, above its picture
-    with text_column("opening"):
-        best_run(i)
-        for _, markdown in parts[:opening]:
-            rich_md.render_raw(markdown)
-    if wide:
-        imgui.same_line(0, em_size(3))
-        step_card(i)
-    for k, (is_code, markdown) in enumerate(parts[opening:]):
-        if is_code:
-            rich_md.render_raw(markdown)
-        else:
-            with text_column(f"text {k}"):
-                rich_md.render_raw(markdown)
-    if step.on_gpu:
-        rich_md.render(f"The shader, for one pixel:\n```glsl\n{FRAGMENT_SHADER}```\n")
-    for name in step.files:
-        if imgui.collapsing_header(name):
-            rich_md.render_file(str(HERE / name))
+    step_header(i)
+    imgui.spacing()
+    if imgui.collapsing_header("In short"):
+        with text_column("in short"):
+            render_points(step_note(i))
+    if imgui.collapsing_header("Details", imgui.TreeNodeFlags_.default_open):
+        for k, (is_code, markdown) in enumerate(parts):
+            if is_code:
+                fenced_code_block(markdown)
+            else:
+                with text_column(f"text {k}"):
+                    rich_md.render_raw(markdown)
+        if step.on_gpu:
+            with text_column("shader"):
+                rich_md.render("The shader, for one pixel:")
+            code_block(FRAGMENT_SHADER, "glsl")
+    if step.files:
+        imgui.spacing()
+        shown = step_files_shown.get(i) or step.files[0]
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("Its files:")
+        imgui.same_line()
+        imgui.set_next_item_width(min(imgui.get_content_region_avail().x, em_size(16)))
+        if imgui.begin_combo("##step files", shown):
+            for name in step.files:
+                if imgui.selectable(name, name == shown)[0]:
+                    step_files_shown[i] = name
+            imgui.end_combo()
+        code_block(read_source(str(HERE / shown)) or "", Path(shown).suffix.lstrip("."))
 
 
-def reading_bar(name: str) -> None:
-    """At the top of a page to read: the way back to home, and the page's name"""
+def code_size_buttons(height: float) -> None:
+    """A- and A+: the size of the code on the strategies' pages, from 70% to 100%. Greyed at either end."""
+    for k, (label, change) in enumerate((("A\u2212", -1), ("A+", 1))):
+        if k > 0:
+            imgui.same_line()
+        reached_its_end = not 0 <= CODE_SIZE.index + change < len(CODE_SIZES)
+        imgui.begin_disabled(reached_its_end)
+        if imgui.button(f"{label}###code size {change}", ImVec2(max(height, imgui.calc_text_size(label).x), height)):
+            CODE_SIZE.index += change
+            CODE_SIZE.changed_at = imgui.get_time()
+        imgui.end_disabled()
+
+
+def code_size_shown(buttons: Box) -> None:
+    """For a moment after A- or A+, the code's new size, "85%", in a small label under the buttons, over the page"""
+    since = CODE_SIZE.changed_at
+    if since is None or imgui.get_time() - since > CODE_SIZE_SHOWN_SECONDS:
+        return
+    hello_imgui.request_refresh()  # it leaves by itself: no idling meanwhile
+    text = f"{100 * CODE_SIZES[CODE_SIZE.index]:g}%"  # 77.5%, 100%
+    size, padding = imgui.calc_text_size(text), imgui.get_style().frame_padding
+    middle, top = (buttons[0].x + buttons[1].x) / 2, buttons[1].y + padding.y
+    top_left = ImVec2(middle - size.x / 2 - padding.x, top)
+    bottom_right = ImVec2(middle + size.x / 2 + padding.x, top + size.y + 2 * padding.y)
+    draw = imgui.get_foreground_draw_list()  # out of the bar: over the page, under it
+    draw.add_rect_filled(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.popup_bg), em_size(0.3))
+    draw.add_rect(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.border), em_size(0.3))
+    draw.add_text(top_left + padding, imgui.get_color_u32(imgui.Col_.text), text)
+
+
+def reading_bar(name: str, wide: bool) -> None:
+    """At the top of a step's page: the way back to the cards, the step's name, and A- and A+ for the code's size,
+    at the right. On a phone, its buttons are a thumb's height."""
     imgui.push_style_color(imgui.Col_.child_bg, ground(BAND_CONTRAST))
     imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
     flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y
+    height = imgui.get_frame_height() if wide else max(imgui.get_frame_height(), BAR_TAP_HEIGHT_PX)
     if imgui.begin_child("reading bar", ImVec2(0, 0), flags):
+        style = imgui.get_style()
+        sizes_width = 2 * height + style.item_spacing.x  # A- and A+, square
+        line_top = imgui.get_cursor_pos_y()
         with imgui_kit.flow("reading bar"):
             imgui_kit.flow_next()
-            if imgui.button(f"{icons_fontawesome_6.ICON_FA_ARROW_LEFT}  Back to the benchmark"):
-                READING.close()
+            if imgui.button(f"{icons_fontawesome_6.ICON_FA_ARROW_LEFT}  Back", ImVec2(0, height)):
+                NAV.go(BENCHMARK_PLACE)
             imgui_kit.flow_next()
-            beside_button = (imgui.get_frame_height() - imgui.get_font_size() * PAGE_NAME_FONT) / 2
+            beside_button = (height - imgui.get_font_size() * PAGE_NAME_FONT) / 2
             imgui.push_font(None, imgui.get_font_size() * PAGE_NAME_FONT)
             imgui.set_cursor_pos_y(imgui.get_cursor_pos_y() + beside_button)
             imgui.text(name)
             imgui.pop_font()
+        # A- and A+ at the right of the name's line, where they fit beside it; under it otherwise
+        name_right = imgui.get_item_rect_max().x - imgui.get_window_pos().x
+        sizes_left = imgui.get_window_width() - style.window_padding.x - sizes_width
+        fits_beside = name_right + 2 * style.item_spacing.x <= sizes_left
+        bottom = imgui.get_cursor_pos_y()
+        imgui.set_cursor_pos(ImVec2(sizes_left, line_top if fits_beside else bottom))
+        buttons_top_left = imgui.get_cursor_screen_pos()
+        code_size_buttons(height)
+        code_size_shown((buttons_top_left, ImVec2(buttons_top_left.x + sizes_width, buttons_top_left.y + height)))
+        if fits_beside:
+            imgui.set_cursor_pos_y(bottom)
+            imgui.dummy(ImVec2(0, 0))
     imgui.end_child()
     imgui.pop_style_var()
     imgui.pop_style_color()
 
 
-def steps_strip(width: float, on_two_lines: bool) -> None:
-    """The benchmark at a glance, a box per step: its name, and its speedup once it is known. A box fills while its
-    step computes. on_two_lines: the name above the speedup, with short names (a narrow window)."""
-    race, style = BENCHMARK, imgui.get_style()
-    gap, pad, line = 0.5 * style.item_spacing.x, style.frame_padding, imgui.get_text_line_height()
-    height = (2 if on_two_lines else 1) * line + 2 * pad.y
-    box_width = (width - gap * (len(STEPS) - 1)) / len(STEPS)
-    top_left = imgui.get_cursor_screen_pos()
-    imgui.dummy(ImVec2(width, height))
-    draw, rounding = imgui.get_window_draw_list(), style.frame_rounding
-    names = SPEED_SHORT_TITLES if on_two_lines else SPEED_TITLES
-    for i, step in enumerate(STEPS):
-        box_min = ImVec2(top_left.x + i * (box_width + gap), top_left.y)
-        box_max = box_min + ImVec2(box_width, height)
-        figure, _ = card_figures(race, i, "")
-        computes = race.running() == i and race.is_computing()
-        filled = race.results[i].progress if computes else 0.0 if figure == "..." else 1.0
-        draw.add_rect_filled(box_min, box_max, imgui.get_color_u32(imgui.Col_.frame_bg), rounding)
-        draw.add_rect_filled(box_min, ImVec2(box_min.x + filled * box_width, box_max.y),
-                             imgui.get_color_u32((*ACCENT[:3], STRIP_FILL)), rounding)
-        draw.add_rect(box_min, box_max, imgui.get_color_u32(imgui.Col_.border), rounding)
-        name = names[speed_runs.SPEEDS.index(SHARED_SPEED[step.section])]
-        figure = "" if figure == "..." or step_lack(step) else figure
-        font, color, room = imgui.get_font(), imgui.get_color_u32(imgui.Col_.text), box_width - 2 * pad.x
-        # A text wider than its box is drawn smaller, to fit
-        name_fit = min(1.0, room / max(imgui.calc_text_size(name).x, 1.0))
-        figure_width = max(imgui.calc_text_size(figure).x, 1.0)
-        figure_fit = min(1.0, room / figure_width)
-        figure_x = box_min.x + pad.x if on_two_lines else box_max.x - pad.x - figure_fit * figure_width
-        draw.push_clip_rect(box_min, box_max, True)
-        draw.add_text(font, imgui.get_font_size() * name_fit, box_min + pad, color, name)
-        draw.add_text(font, imgui.get_font_size() * figure_fit,
-                      ImVec2(figure_x, box_max.y - pad.y - (1 + figure_fit) * line / 2), color, figure)
-        draw.pop_clip_rect()
+# In About, in a browser only: the desktop app is there already
+DESKTOP_COMMAND = "You may also run this benchmark on your desktop:\n```bash\nuvx mandelbench\n```\n\n"
+TOUR_URL = "https://imgui-bundle.pages.dev/playground/?demo=mandelbrot_engines"
+TOUR_PICTURE_URL = "https://imgui-bundle.pages.dev/resources/playground/mandelbrot_engines.jpg"
+TOUR_PICTURE_EM = 20  # About's picture of the guided tour, at most this wide, in em
 
 
-def frame_rate() -> None:
-    """While the benchmark computes: the page's frame rate, and why it may drop"""
-    imgui.push_font(None, imgui.get_font_size() * SMALL_FONT)
-    with imgui_ctx.begin_vertical("frame rate"):
-        imgui.text(f"{imgui.get_io().framerate:.0f} fps")
-        imgui.text_disabled("may stutter during a step")
-    imgui.pop_font()
-
-
-def welcome_bar(wide: bool) -> None:
-    """The bar of About. At the start, it is the welcome's: the benchmark's strip, the frame rate while it computes,
-    and the button that leaves for home. Later: the way back, and the strip."""
-    imgui.push_style_color(imgui.Col_.child_bg, ground(BAND_CONTRAST))
-    imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
-    flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.auto_resize_y
-    if imgui.begin_child("welcome bar", ImVec2(0, 0), flags):
-        style, computes = imgui.get_style(), BENCHMARK.is_computing()
-        is_done = BENCHMARK.has_every_figure()
-        leave = (f"{icons_fontawesome_6.ICON_FA_ARROW_LEFT}  Back to the benchmark" if not READING.welcome
-                 else f"See your results  {icons_fontawesome_6.ICON_FA_ARROW_RIGHT}" if is_done else "Go to the benchmark")
-        leave_width = imgui.calc_text_size(leave).x + 2 * style.frame_padding.x
-        rate_width = imgui.calc_text_size("may stutter during a step").x * SMALL_FONT if computes else 0.0
-        beside = leave_width + rate_width + (2 if computes else 1) * style.item_spacing.x
-        leaves = False
-        if not READING.welcome:  # as About: the way back comes first
-            leaves = imgui.button(leave)
-            if wide:
-                imgui.same_line()
-        right = imgui.get_cursor_pos_x() + imgui.get_content_region_avail().x  # the bar's right edge
-        if wide:  # on one line: the strip takes what the frame rate and the button leave
-            steps_strip(imgui.get_content_region_avail().x - (beside if READING.welcome else rate_width), False)
-        else:
-            steps_strip(imgui.get_content_region_avail().x, True)
-        if computes:
-            if wide:
-                imgui.same_line()
-            frame_rate()
-        if READING.welcome:  # the button that leaves: at the right, beside the frame rate when there is one
-            if wide or computes:
-                imgui.same_line()
-            imgui.set_cursor_pos_x(right - leave_width)
-            leaves = accent_button(leave) if is_done else imgui.button(leave)
-        if leaves:
-            READING.close()
-    imgui.end_child()
-    imgui.pop_style_var()
-    imgui.pop_style_color()
-
-
-def welcome_text() -> None:
-    """What the page says first: its thesis, then what the first runs told"""
-    ways = {6: "six", 7: "seven"}.get(len(STEPS), str(len(STEPS)))
-    lines = ["One Python program,", f"{ways} ways to run the same loop."]
-    fits = imgui.get_content_region_avail().x / max(imgui.calc_text_size(line).x for line in lines)
-    imgui.push_font(None, imgui.get_font_size() * min(THESIS_FONT, fits))
-    for line in lines:
-        imgui.text(line)
-    imgui.pop_font()
-    imgui.spacing()
-    rich_md.render_this_file("Welcome")
-
-
-def more_like_this(width: float) -> None:
-    """The demos to see next, as pictures with their links, in this width: the Mandelbrot guide, then two smaller
-    ones side by side"""
-    half = (width - imgui.get_style().item_spacing.x) / 2
-    for k, (section, section_width) in enumerate((("The guide", width), ("Medical imaging", half), ("Rotor monitor", half))):
-        if k == 1:
-            imgui.dummy(ImVec2(0, em_size(0.5)))
-            rich_md.render("##### More like this")
-        elif k == 2:
-            imgui.same_line()
-        imgui.begin_child(section, ImVec2(section_width, 0), imgui.ChildFlags_.auto_resize_y)
-        rich_md.render_this_file(section)
+def about_page() -> None:
+    """About, as a strategy's page: one centered column, STEP_PAGE_EM wide at most, its text PROSE_EM wide. Who made
+    the page and with what, where to go next, the guided tour's picture, then how the page measures, and questions."""
+    with scrolling_area_keeping_its_width("about", ImVec2(0, 0)):
+        page_width = min(em_size(STEP_PAGE_EM), imgui.get_content_region_avail().x)
+        center_next(page_width)
+        imgui.begin_child("about column", ImVec2(page_width, 0), imgui.ChildFlags_.auto_resize_y)
+        about = section_text("About")
+        if not IN_BROWSER:
+            about = about.replace(DESKTOP_COMMAND, "")
+        with text_column("about"):
+            rich_md.render(about)
+        # The tour's picture, centered under the text: a tap opens the tour
+        text_width = min(em_size(PROSE_EM), imgui.get_content_region_avail().x)
+        picture_width = min(em_size(TOUR_PICTURE_EM), text_width)
+        imgui.set_cursor_pos_x(imgui.get_cursor_pos_x() + (text_width - picture_width) / 2)
+        imgui.begin_child("tour", ImVec2(picture_width, 0), imgui.ChildFlags_.auto_resize_y)
+        rich_md.render(f"[![A guided tour of the Mandelbrot set]({TOUR_PICTURE_URL})]({TOUR_URL})")
+        imgui.end_child()
+        with text_column("about, the method"):
+            rich_md.render(section_text("About, the method"))
         imgui.end_child()
 
 
-def about_text() -> None:
-    """What the page is, and how its speeds are measured"""
-    rich_md.render_this_file("About")
-    rich_md.render(f"Drawing this page takes **{1000 * draw_seconds:.2f} ms** per frame, Python and Dear ImGui "
-                   "together. A frame lasts 16.7 ms at 60 frames per second.")
-
-
-def about_page(wide: bool) -> None:
-    """About, which is also the welcome, at the start: the thesis, the demos to see next, then what the page is and
-    how it measures. On a wide window, the text scrolls beside the pictures, which stay in view."""
-    welcome_bar(wide)
-    if not READING.is_open():
-        return  # the bar's button was clicked: home shows at the next frame
-    if READING.just_opened:
+def step_reading(i: int, wide: bool) -> None:
+    """A step's page: its bar, then its content, which scrolls under the bar: STEP_PAGE_EM wide at most, centered"""
+    reading_bar(STEPS[i].name, wide)
+    if NAV.step is None:
+        return  # the bar's button was clicked: the cards show at the next frame
+    if NAV.just_opened:
         imgui.set_next_window_scroll((0, 0))
-    if wide:
-        gap = em_size(3)
-        text_width = min(em_size(PROSE_EM) + imgui.get_style().scrollbar_size, imgui.get_content_region_avail().x / 2)
-        imgui.begin_child("about text", ImVec2(text_width, 0))
-        with text_column("text"):
-            welcome_text()
-            imgui.dummy(ImVec2(0, em_size(1)))
-            about_text()
+    with scrolling_area_keeping_its_width(f"step page {i}", ImVec2(0, 0)):
+        page_width = min(em_size(STEP_PAGE_EM), imgui.get_content_region_avail().x)
+        center_next(page_width)
+        imgui.begin_child("page column", ImVec2(page_width, 0), imgui.ChildFlags_.auto_resize_y)
+        step_page(i)
         imgui.end_child()
-        imgui.same_line(0, gap)
-        imgui.begin_child("more like this")
-        more_like_this(min(em_size(PROSE_EM), imgui.get_content_region_avail().x))
-        imgui.end_child()
-    else:
-        imgui.begin_child("about")
-        welcome_text()
-        more_like_this(imgui.get_content_region_avail().x)
-        imgui.dummy(ImVec2(0, em_size(1)))
-        about_text()
-        imgui.end_child()
-
-
-def reading(wide: bool) -> None:
-    """The page to read: its bar, then its content, which scrolls under the bar"""
-    step = READING.step
-    if READING.just_opened:
-        imgui.set_scroll_y(0)  # a narrow window may have scrolled down home
-    if READING.about or (step is None and not READING.file):
-        about_page(wide)
-        return
-    reading_bar(STEPS[step].name if step is not None else "The demo's files")
-    if not READING.is_open():
-        return  # the bar's button was clicked: home shows at the next frame
-    if READING.just_opened:
-        imgui.set_next_window_scroll((0, 0))
-    imgui.begin_child("reading")
-    if READING.file:
-        files_view()
-    elif step is not None:
-        step_page(step, wide)
-    imgui.end_child()
 
 
 def home(wide: bool) -> None:
-    """The title, the cards with their band, and the comparison with other machines: beside the cards on a wide
-    window, under them on a narrow one. The cards and the band always fit in the window."""
-    title(nav_beside=wide)
+    """The title, the steps' rows with their band and, on a wide window, the comparison with other machines beside
+    them. The rows and the band fit in the window. Over them, the short note of a tapped row."""
+    compact = not wide and imgui.get_content_region_avail().y < em_size(COMPACT_BELOW_EM)
+    title(compact)
     available = imgui.get_content_region_avail()
-    race(available.x * CARDS_SHARE if wide else available.x, available.y, with_nav=not wide)
-    card_frames()
-    if TURN is not None:
-        # On a wide window, a card turns around its place. On a narrow one, it goes to the middle of the cards.
-        turned_card(TURN, in_place=wide)
+    race(available.x * ROWS_SHARE if wide else available.x, available.y, wide, compact)
+    short_note(wide)
     if wide:
         imgui.same_line()
         # The comparison is a sheet: a ground of its own, with a frame
         imgui.push_style_color(imgui.Col_.child_bg, ground(SHEET_CONTRAST))
         imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.4))
         flags = imgui.ChildFlags_.always_use_window_padding | imgui.ChildFlags_.borders
-        imgui.begin_child("comparison", ImVec2(0, 0), flags)
-        imgui.pop_style_var()
-        imgui.pop_style_color()
-        runs_view()
-        imgui.end_child()
+        with scrolling_area_keeping_its_width("comparison", ImVec2(0, 0), flags):
+            imgui.pop_style_var()
+            imgui.pop_style_color()
+            runs_view(wide)
+
+
+def place_content(wide: bool) -> None:
+    """What the current place shows, in the room left by the bar or the rail"""
+    if NAV.place == BENCHMARK_PLACE:
+        if NAV.step is not None:
+            step_reading(NAV.step, wide)
+        else:
+            home(wide)
+    elif NAV.place == COMPARE_PLACE:
+        runs_view(wide)
+    elif NAV.place == CODE_PLACE:
+        files_view(wide)
     else:
-        imgui.dummy(ImVec2(0, imgui.get_style().window_padding.y))  # the sheet starts under the window's bottom
-        # The sheet: from here to the bottom of the window, across its whole width. The comparison ends the page.
-        sheet_top, corner = imgui.get_cursor_screen_pos().y, imgui.get_window_pos() + imgui.get_window_size()
-        imgui.get_window_draw_list().add_rect_filled((imgui.get_window_pos().x, sheet_top), corner,
-                                                     imgui.get_color_u32(ground(SHEET_CONTRAST)))
-        imgui.spacing()
-        runs_view()
+        about_page()
+
+
+def shows_frame_time() -> bool:
+    """A text in view gives the time Python takes to build a frame: the info note"""
+    return SHORT_NOTE is not None and SHORT_NOTE.step is None and not SHORT_NOTE.about_band
+
+
+def keep_frames_coming(idling: hello_imgui.FpsIdling) -> None:
+    """While a text gives the time of a frame, the page does not idle: it would slow the frames, and the figure with
+    them. Once the text leaves, the page idles as its runner was set."""
+    global idles_by_default
+    if idles_by_default is None:
+        idles_by_default = idling.enable_idling
+    idling.enable_idling = idles_by_default and not shows_frame_time()
 
 
 def gui() -> None:
-    """Home, or the page to read that covers it. The race goes on behind a page."""
-    global draw_seconds
+    """The current place, with the bar at the bottom of a narrow window, or the rail at the left of a wide one. The
+    race goes on whatever the place."""
+    global draw_seconds, place_box, OPENING
     if GPU is None and not GPU_ERROR:
         make_gpu()
     if not RUNS.owner:
         RUNS.start()
-    RUNS.poll()  # at each frame, whatever shows: the list arrives while the visitor reads the welcome
+    RUNS.poll()  # at each frame, whatever shows: the list arrives while the visitor reads a page
     AUTOMATION.follow(RUNS, own_run())
-    # Plain Python's full run is long: it starts once the visitor leaves the welcome. A script waits for no click.
-    BENCHMARK.python_waits = READING.welcome and not AUTOMATION.drives
     current_race().advance()
     if current_race().is_computing():
         hello_imgui.request_refresh()  # the race goes on by itself: no idling meanwhile
     start = time.perf_counter()
+    page = (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size())
     wide = imgui.get_content_region_avail().x >= em_size(WIDE_EM)
-    if READING.is_open():
-        reading(wide)
-    else:
-        home(wide)
-    READING.just_opened = False
-    draw_seconds = 0.95 * draw_seconds + 0.05 * (time.perf_counter() - start)
+    if wide:
+        nav_rail(page)
+        imgui.set_cursor_pos_x(em_size(RAIL_EM) + imgui.get_style().window_padding.x)
+    height = imgui.get_content_region_avail().y - (0 if wide else em_size(NAV_BAR_EM))
+    if NAV.just_opened:
+        imgui.set_next_window_scroll((0, 0))
+    if NAV.place != BENCHMARK_PLACE or (OPENING is not None and OPENING.shown() == 1):
+        OPENING = None  # another place, or the page has faded in
+    # A place keeps its own scroll. A strategy's page, About and Code fill it with areas that scroll by themselves:
+    # it keeps no room for a scrollbar of its own
+    scrolls_inside = NAV.step is not None or NAV.place in (ABOUT_PLACE, CODE_PLACE)
+    area = imgui_ctx.begin_child if scrolls_inside else scrolling_area_keeping_its_width
+    with area(f"place {NAV.place}", ImVec2(0, height)):
+        place_box = (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size())
+        fading = OPENING is not None and NAV.step == OPENING.step
+        if fading:
+            assert OPENING is not None
+            imgui.push_style_var(imgui.StyleVar_.alpha, OPENING.shown())
+            hello_imgui.request_refresh()
+        place_content(wide)
+        if fading:
+            imgui.pop_style_var()
+        elif OPENING is not None:
+            growing_row(OPENING)
+    if not wide:
+        nav_bar(page)
+    NAV.just_opened = False
+    idling = hello_imgui.get_runner_params().fps_idling
+    if not idling.is_idling:  # an idling page draws few frames, and a processor at rest draws them slower
+        draw_seconds = 0.95 * draw_seconds + 0.05 * (time.perf_counter() - start)
+    keep_frames_coming(idling)
 
 
 def main() -> None:
     params = hello_imgui.RunnerParams()
     params.callbacks.show_gui = gui
     params.callbacks.default_icon_font = hello_imgui.DefaultIconFont.font_awesome6  # the open book is not in version 4
+    params.callbacks.setup_imgui_style = tuned_theme
     params.app_window_params.window_title = TITLE
     params.app_window_params.window_geometry.size = (1600, 860)
-    immapp.run(params, immapp.AddOnsParams(with_markdown=True, with_implot=True))
+    markdown = rich_md.MarkdownOptions()
+    markdown.callbacks.on_wiki_link = open_page_link  # [[numpy|NumPy]] opens a strategy's page, in place
+    # with_markdown=True also tells the hosts that run gui() by themselves (the demo tour) to turn markdown on
+    immapp.run(params, immapp.AddOnsParams(with_markdown=True, with_markdown_options=markdown, with_implot=True))
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ INI_FILENAME = "mandelbench.ini"  # the settings, and the page's key for the sha
 
 sys.path.insert(0, str(PAGE))  # the page imports its modules by their names: speed_runs, speed_opengl...
 import python_speed as speed  # noqa: E402
-from imgui_bundle import ImVec2, hello_imgui, imgui, immapp  # noqa: E402
+from imgui_bundle import ImVec2, hello_imgui, imgui, immapp, rich_md  # noqa: E402
 
 
 class NewerVersion:
@@ -88,17 +88,22 @@ def set_macos_dock_icon() -> None:
 
 
 def main() -> None:
+    """The page's own main() (page/python_speed.py: keep them alike at each sync), with mandelbench's settings
+    folder and icons"""
     hello_imgui.add_assets_search_path(str(HERE / "assets"))  # its app_settings/icon.png: the window's icon
     params = hello_imgui.RunnerParams()
     params.callbacks.show_gui = gui
     params.callbacks.default_icon_font = hello_imgui.DefaultIconFont.font_awesome6  # the open book is not in version 4
+    params.callbacks.setup_imgui_style = speed.tuned_theme
     if sys.platform == "darwin":
         params.callbacks.post_init = set_macos_dock_icon
     params.app_window_params.window_title = speed.TITLE
     params.app_window_params.window_geometry.size = (1600, 860)
     params.ini_folder_type = hello_imgui.IniFolderType.app_user_config_folder  # never where the command was typed
     params.ini_filename = INI_FILENAME
-    immapp.run(params, immapp.AddOnsParams(with_markdown=True, with_implot=True))
+    markdown = rich_md.MarkdownOptions()
+    markdown.callbacks.on_wiki_link = speed.open_page_link  # [[numpy|NumPy]] opens a strategy's page, in place
+    immapp.run(params, immapp.AddOnsParams(with_markdown=True, with_markdown_options=markdown, with_implot=True))
 
 
 if __name__ == "__main__":

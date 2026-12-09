@@ -21,8 +21,10 @@ from imgui_bundle import hello_imgui  # noqa: E402
 RECEIVED: list[dict] = []  # the runs the fake server got
 SECONDS_PER_VIEW = 1.0  # after the send, each view shows this long: its widgets are drawn with the bundle installed
 # The views after the send (the benchmark runs on home: the cards, the band and the comparison)
-VIEWS = [lambda: speed.READING.open(step=0), lambda: speed.READING.open(file="python_speed.py"),
-         lambda: speed.READING.open(about=True), speed.READING.close]
+VIEWS = [lambda: speed.NAV.show(speed.BENCHMARK_PLACE, 0),  # the first strategy's page
+         lambda: speed.NAV.show(speed.COMPARE_PLACE),  # the fake list: the plot, the table, the filters
+         lambda: speed.NAV.show(speed.CODE_PLACE), lambda: setattr(speed.NAV, "file", "mandel_kernel.cpp"),
+         lambda: speed.NAV.show(speed.ABOUT_PLACE), lambda: speed.NAV.show(speed.BENCHMARK_PLACE)]
 # The list the fake server gives: the comparison then draws its table, its plot and its filters
 FAKE_RUNS = [
     {"id": 1, "name": "", "tag": "", "device": "computer", "system": "macOS", "runs_in": "browser",
@@ -92,8 +94,6 @@ base = f"http://127.0.0.1:{server.server_address[1]}"
 speed_runs.RUNS_API = f"{base}/speed_runs"  # never the real one
 app.PYPI_URL = f"{base}/pypi/mandelbench/json"
 print(f"Fake server: {base}", flush=True)
-speed.AUTOMATION.drives = True  # the benchmark starts without waiting for the welcome page
-speed.READING.close()  # home from the start: the cards, the band and the comparison
 speed.TITLE += " [Claude]"
 run_gui, app.gui = app.gui, gui
 app.INI_FILENAME = "mandelbench_test.ini"  # the test's run id stays out of the user's settings
