@@ -17,6 +17,7 @@ INI_FILENAME = "mandelbench.ini"  # the settings, and the page's key for the sha
 sys.path.insert(0, str(PAGE))  # the page imports its modules by their names: speed_runs, speed_opengl...
 import python_speed as speed  # noqa: E402
 from imgui_bundle import ImVec2, hello_imgui, imgui, immapp, rich_md  # noqa: E402
+from mandelbench.fit_window import fit_window  # noqa: E402
 
 
 class NewerVersion:
@@ -58,6 +59,7 @@ def newer_version_note() -> None:
 
 
 def gui() -> None:
+    fit_window()  # a window bigger than the screen opens maximized
     if NewerVersion.download is None and not NewerVersion.text:
         NewerVersion.download = immapp.start_download(PYPI_URL)
     speed.gui()
@@ -99,6 +101,8 @@ def main() -> None:
         params.callbacks.post_init = set_macos_dock_icon
     params.app_window_params.window_title = speed.TITLE
     params.app_window_params.window_geometry.size = (1600, 860)
+    params.app_window_params.window_geometry.position_mode = hello_imgui.WindowPositionMode.monitor_center
+    params.app_window_params.restore_previous_geometry = True  # the last size and place, in the ini
     params.ini_folder_type = hello_imgui.IniFolderType.app_user_config_folder  # never where the command was typed
     params.ini_filename = INI_FILENAME
     markdown = rich_md.MarkdownOptions()
