@@ -1,6 +1,6 @@
 [project]
 name = "mandelbench"
-version = "0.1.1"
+version = "0.1.2"
 description = "How fast can Python and your computer be? Six ways to draw a Mandelbrot set, from plain Python to the GPU."
 readme = "README.md"
 license = "MIT"
