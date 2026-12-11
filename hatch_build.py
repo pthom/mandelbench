@@ -28,10 +28,10 @@ def compile_kernel(source: Path, folder: Path) -> Path:
     -march=native. On macOS, for the oldest system the wheel claims."""
     folder.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        library = folder / "mandel_kernel_prebuilt.dll"
-        command = ["cl", "/O2", "/LD", "/nologo", str(source), f"/Fe{library}", f"/Fo{folder / 'mandel_kernel.obj'}"]
+        library = folder / "bench_kernel_prebuilt.dll"
+        command = ["cl", "/O2", "/LD", "/nologo", str(source), f"/Fe{library}", f"/Fo{folder / 'bench_kernel.obj'}"]
     else:
-        library = folder / "mandel_kernel_prebuilt.so"
+        library = folder / "bench_kernel_prebuilt.so"
         command = ["c++", "-O3", "-shared", "-fPIC", str(source), "-o", str(library)]
         if sys.platform == "darwin":
             command.insert(1, f"-mmacosx-version-min={MACOS_MIN}")
@@ -44,7 +44,7 @@ class KernelBuildHook(BuildHookInterface):  # type: ignore[type-arg]
         if self.target_name != "wheel":
             return
         root = Path(self.root)
-        library = compile_kernel(root / "src/mandelbench/page/mandel_kernel.cpp", root / "build" / "kernel")
+        library = compile_kernel(root / "src/mandelbench/page/bench_kernel.cpp", root / "build" / "kernel")
         build_data["force_include"][str(library)] = f"mandelbench/page/{library.name}"
         build_data["pure_python"] = False
         build_data["tag"] = f"py3-none-{platform_tag()}"

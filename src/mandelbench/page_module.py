@@ -11,7 +11,7 @@ MODULE_NAME = "mandelbench_page"
 
 def load_page() -> ModuleType:
     """The page's module, loaded once. Its folder goes on sys.path: the page imports its modules by their names
-    (speed_runs, speed_opengl...)."""
+    (bench_runs, bench_opengl...)."""
     if MODULE_NAME in sys.modules:
         return sys.modules[MODULE_NAME]
     sys.path.insert(0, str(PAGE))

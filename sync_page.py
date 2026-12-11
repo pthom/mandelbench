@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 PAGE = HERE / "src" / "mandelbench" / "page"
 PAGE_IN_BUNDLE = "bindings/imgui_bundle/demos_python/playground/examples/explorables/mandelbench"
-BROWSER_ONLY = {"manifest.json", "mandel_kernel.wasm", "mandel_kernel_standalone.wasm"}  # the playground's own files
+BROWSER_ONLY = {"manifest.json", "bench_kernel.wasm", "bench_kernel_standalone.wasm"}  # the playground's own files
 
 
 def git(bundle: Path, *args: str) -> bytes:

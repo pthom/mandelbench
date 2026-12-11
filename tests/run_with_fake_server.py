@@ -15,7 +15,7 @@ from pathlib import Path
 os.environ.setdefault("HELLOIMGUI_TEST_HIDDEN_WINDOWS", "1")
 from mandelbench import app  # noqa: E402
 speed = app.speed  # the page's module (page/mandelbench.py)
-import speed_runs  # noqa: E402
+import bench_runs  # noqa: E402
 from imgui_bundle import hello_imgui  # noqa: E402
 
 RECEIVED: list[dict] = []  # the runs the fake server got
@@ -23,7 +23,7 @@ SECONDS_PER_VIEW = 1.0  # after the send, each view shows this long: its widgets
 # The views after the send (the benchmark runs on home: the cards, the band and the comparison)
 VIEWS = [lambda: speed.NAV.show(speed.BENCHMARK_PLACE, 0),  # the first strategy's page
          lambda: speed.NAV.show(speed.COMPARE_PLACE),  # the fake list: the plot, the table, the filters
-         lambda: speed.NAV.show(speed.CODE_PLACE), lambda: setattr(speed.NAV, "file", "mandel_kernel.cpp"),
+         lambda: speed.NAV.show(speed.CODE_PLACE), lambda: setattr(speed.NAV, "file", "bench_kernel.cpp"),
          lambda: speed.NAV.show(speed.ABOUT_PLACE), lambda: speed.NAV.show(speed.BENCHMARK_PLACE)]
 # The list the fake server gives: the comparison then draws its table, its plot and its filters
 FAKE_RUNS = [
@@ -91,7 +91,7 @@ def gui() -> None:
 server = ThreadingHTTPServer(("127.0.0.1", 0), FakeServer)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_address[1]}"
-speed_runs.RUNS_API = f"{base}/speed_runs"  # never the real one
+bench_runs.RUNS_API = f"{base}/speed_runs"  # never the real one
 app.PYPI_URL = f"{base}/pypi/mandelbench/json"
 print(f"Fake server: {base}", flush=True)
 speed.TITLE += " [Claude]"
@@ -103,7 +103,7 @@ test_ini.unlink(missing_ok=True)
 print(json.dumps(Test.outcome, indent=1))
 print("Received by the fake server:", json.dumps(RECEIVED))
 ok = (len(RECEIVED) == 1 and Test.outcome.get("own_id") == 999 and "9.9.9" in Test.outcome.get("newer_version", "")
-      and "mandel_kernel_prebuilt" in Test.outcome.get("kernel", "")  # the wheel's kernel: nothing compiled
+      and "bench_kernel_prebuilt" in Test.outcome.get("kernel", "")  # the wheel's kernel: nothing compiled
       and Test.outcome.get("listed_runs", 0) >= len(FAKE_RUNS))
 print("OK" if ok else "FAILED")
 sys.exit(0 if ok else 1)

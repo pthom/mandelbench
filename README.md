@@ -48,17 +48,17 @@ cd mandelbench
 uv run mandelbench
 ```
 
-Edit the files, then run it again. A C++ compiler is needed: the C++ strategies compile `mandel_kernel.cpp` at the first run.
+Edit the files, then run it again. A C++ compiler is needed: the C++ strategies compile `bench_kernel.cpp` at the first run.
 
 The code, in `src/mandelbench/page/`:
 
 - `mandelbench.py`: the page: its interface, the seven strategies, their timing, and its texts.
-- `mandel_kernel.cpp`: the C++ loops, simple and tuned.
-- `speed_shader.py`: the GPU strategy's shader.
-- `speed_opengl.py`: runs the shader with OpenGL.
-- `speed_runs.py`: the shared runs: sending yours, listing the others.
+- `bench_kernel.cpp`: the C++ loops, simple and tuned.
+- `bench_shader.py`: the GPU strategy's shader.
+- `bench_opengl.py`: runs the shader with OpenGL.
+- `bench_runs.py`: the shared runs: sending yours, listing the others.
 
-The browser's own files are there too: `mandel_loop.js` (the JavaScript strategy), `speed_web_workers.py` and `mandel_worker.js` (Threads, as Web Workers), `speed_webgl.py` (the shader with WebGL), `build_wasm.sh` (the C++ to WebAssembly).
+The browser's own files are there too: `bench_loop.js` (the JavaScript strategy), `bench_web_workers.py` and `bench_worker.js` (Threads, as Web Workers), `bench_webgl.py` (the shader with WebGL), `build_wasm.sh` (the C++ to WebAssembly).
 
 `src/mandelbench/app.py` only runs the page.
 
