@@ -52,7 +52,7 @@ Edit the files, then run it again. A C++ compiler is needed: the C++ strategies 
 
 The code, in `src/mandelbench/page/`:
 
-- `python_speed.py`: the page: its interface, the seven strategies, their timing, and its texts.
+- `mandelbench.py`: the page: its interface, the seven strategies, their timing, and its texts.
 - `mandel_kernel.cpp`: the C++ loops, simple and tuned.
 - `speed_shader.py`: the GPU strategy's shader.
 - `speed_opengl.py`: runs the shader with OpenGL.
@@ -64,7 +64,7 @@ The browser's own files are there too: `mandel_loop.js` (the JavaScript strategy
 
 ## In a browser
 
-The same program runs in a browser, on [Pyodide](https://pyodide.org). You can [edit and run it in the playground](https://imgui-bundle.pages.dev/playground/?demo=python_speed).
+The same program runs in a browser, on [Pyodide](https://pyodide.org). You can [edit and run it in the playground](https://imgui-bundle.pages.dev/playground/?demo=mandelbench).
 
 ## Where it comes from
 

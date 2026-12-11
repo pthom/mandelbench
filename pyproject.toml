@@ -17,7 +17,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://github.com/pthom/mandelbench"
-"In a browser" = "https://imgui-bundle.pages.dev/playground/?demo=python_speed"
+"In a browser" = "https://imgui-bundle.pages.dev/playground/?demo=mandelbench"
 "Dear ImGui Bundle" = "https://github.com/pthom/imgui_bundle"
 
 [project.scripts]

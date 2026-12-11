@@ -24,7 +24,7 @@ def platform_tag() -> str:
 
 
 def compile_kernel(source: Path, folder: Path) -> Path:
-    """The page's commands (python_speed.py, load_kernel()), but for any processor of this platform: on x86, no
+    """The page's commands (mandelbench.py, load_kernel()), but for any processor of this platform: on x86, no
     -march=native. On macOS, for the oldest system the wheel claims."""
     folder.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":

@@ -14,7 +14,7 @@ from pathlib import Path
 
 os.environ.setdefault("HELLOIMGUI_TEST_HIDDEN_WINDOWS", "1")
 from mandelbench import app  # noqa: E402
-import python_speed as speed  # noqa: E402  (app put the page's folder on sys.path)
+speed = app.speed  # the page's module (page/mandelbench.py)
 import speed_runs  # noqa: E402
 from imgui_bundle import hello_imgui  # noqa: E402
 

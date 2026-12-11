@@ -23,8 +23,10 @@ STEP_SPEEDS = [24.6e6, 239e6, 538e6, 5.0e9, 19.4e9, 385e9]
 BAR_COLOR, BAR_OUTLINE = (255, 170, 0, 235), (0, 7, 100, 255)  # the page's orange, and its darkest blue
 DOCK_SQUARE = 824  # macOS's Dock: the rounded square inside the 1024 px canvas (Apple's grid), the rest transparent
 
-sys.path.insert(0, str(HERE / "src" / "mandelbench" / "page"))
-import python_speed as speed  # noqa: E402
+sys.path.insert(0, str(HERE / "src"))
+from mandelbench.page_module import load_page  # noqa: E402
+
+speed = load_page()  # page/mandelbench.py
 
 
 def main() -> None:

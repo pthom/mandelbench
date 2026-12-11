@@ -16,7 +16,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 PAGE = HERE / "src" / "mandelbench" / "page"
-PAGE_IN_BUNDLE = "bindings/imgui_bundle/demos_python/playground/examples/explorables/python_speed"
+PAGE_IN_BUNDLE = "bindings/imgui_bundle/demos_python/playground/examples/explorables/mandelbench"
 BROWSER_ONLY = {"manifest.json", "mandel_kernel.wasm", "mandel_kernel_standalone.wasm"}  # the playground's own files
 
 

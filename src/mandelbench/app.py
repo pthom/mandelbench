@@ -9,13 +9,13 @@ from importlib.metadata import version
 from pathlib import Path
 
 HERE = Path(__file__).parent
-PAGE = HERE / "page"
 DOCK_ICON = HERE / "assets" / "dock_icon.png"  # macOS: with the margin of Apple's grid (make_icon.py)
 PYPI_URL = "https://pypi.org/pypi/mandelbench/json"  # its latest version: a newer one is told at the window's corner
 INI_FILENAME = "mandelbench.ini"  # the settings, and the page's key for the shared runs, in the user's settings folder
 
-sys.path.insert(0, str(PAGE))  # the page imports its modules by their names: speed_runs, speed_opengl...
-import python_speed as speed  # noqa: E402
+from mandelbench.page_module import load_page  # noqa: E402
+
+speed = load_page()  # page/mandelbench.py
 from imgui_bundle import ImVec2, hello_imgui, imgui, immapp, rich_md  # noqa: E402
 from mandelbench.fit_window import fit_window  # noqa: E402
 
@@ -90,7 +90,7 @@ def set_macos_dock_icon() -> None:
 
 
 def main() -> None:
-    """The page's own main() (page/python_speed.py: keep them alike at each sync), with mandelbench's settings
+    """The page's own main() (page/mandelbench.py: keep them alike at each sync), with mandelbench's settings
     folder and icons"""
     hello_imgui.add_assets_search_path(str(HERE / "assets"))  # its app_settings/icon.png: the window's icon
     params = hello_imgui.RunnerParams()
