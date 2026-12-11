@@ -13,7 +13,7 @@ WIDTH, HEIGHT, MAX_ITER = 64, 48, 100
 
 def main() -> None:
     page = files("mandelbench") / "page"
-    name = "mandel_kernel_prebuilt" + (".dll" if sys.platform == "win32" else ".so")
+    name = "bench_kernel_prebuilt" + (".dll" if sys.platform == "win32" else ".so")
     kernel = ctypes.CDLL(str(page / name))
     pixel_size = 3.0 / WIDTH
     left, top = -2.25, HEIGHT / 2 * pixel_size
