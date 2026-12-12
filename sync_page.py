@@ -6,6 +6,9 @@
 
 The page is written in the bundle, where the playground runs it in a browser: never edit the copy. The commit it came
 from goes to page/SYNCED_FROM.
+
+The two scripts of the page's "Your turn" also go to challenge/, at the repository's root: a visitor clones and runs
+them there.
 """
 import io
 import shutil
@@ -18,6 +21,8 @@ HERE = Path(__file__).parent
 PAGE = HERE / "src" / "mandelbench" / "page"
 PAGE_IN_BUNDLE = "bindings/imgui_bundle/demos_python/playground/examples/explorables/mandelbench"
 BROWSER_ONLY = {"manifest.json", "bench_kernel.wasm", "bench_kernel_standalone.wasm"}  # the playground's own files
+CHALLENGE = HERE / "challenge"
+CHALLENGE_SCRIPTS = ["mandelbench_challenge.py", "mandelbench_challenge_gpu.py"]  # also in challenge/
 
 
 def git(bundle: Path, *args: str) -> bytes:
@@ -35,6 +40,9 @@ def main() -> None:
         if member.isfile() and name not in BROWSER_ONLY:
             (PAGE / name).write_bytes(archive.extractfile(member).read())  # type: ignore[union-attr]
     (PAGE / "SYNCED_FROM").write_text(f"{commit}\n")
+    CHALLENGE.mkdir(exist_ok=True)
+    for name in CHALLENGE_SCRIPTS:
+        shutil.copyfile(PAGE / name, CHALLENGE / name)
     on_remote = git(bundle, "branch", "-r", "--contains", commit).strip()
     print(f"Synced {len(list(PAGE.iterdir())) - 1} files from imgui_bundle {commit[:8]}")
     if not on_remote:

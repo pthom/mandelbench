@@ -23,6 +23,7 @@ SECONDS_PER_VIEW = 1.0  # after the send, each view shows this long: its widgets
 # The views after the send (the benchmark runs on home: the cards, the band and the comparison)
 VIEWS = [lambda: speed.NAV.show(speed.BENCHMARK_PLACE, 0),  # the first strategy's page
          lambda: speed.NAV.show(speed.COMPARE_PLACE),  # the fake list: the plot, the table, the filters
+         lambda: speed.NAV.show(speed.YOUR_TURN_PLACE),  # Your turn: its intro, then its editor and its rows
          lambda: speed.NAV.show(speed.CODE_PLACE), lambda: setattr(speed.NAV, "file", "bench_kernel.cpp"),
          lambda: speed.NAV.show(speed.ABOUT_PLACE), lambda: speed.NAV.show(speed.BENCHMARK_PLACE)]
 # The list the fake server gives: the comparison then draws its table, its plot and its filters
