@@ -2368,7 +2368,8 @@ def band(width: float, wide: bool, compact: bool) -> None:
                 imgui.align_text_to_frame_padding()
                 imgui.text("Iterations")
                 imgui.same_line()
-            imgui.begin_disabled(BENCHMARK.running() is not None)  # a play starts once the benchmark is done
+            # A play starts once the benchmark is done, and while no run of Your turn computes: they would share the cores
+            imgui.begin_disabled(BENCHMARK.running() is not None or your_turn_computes())
             play_max_iter = current_race().play_max_iter
             choice = PLAY_MAX_ITERS.index(play_max_iter) if play_max_iter else -1  # -1: no limit is filled
             # The current limit in the accent color, as the Benchmark button when it is the choice: one blue item
@@ -2379,9 +2380,11 @@ def band(width: float, wide: bool, compact: bool) -> None:
             imgui.end_group()
 
             imgui_kit.flow_next()
+            imgui.begin_disabled(your_turn_computes())
             if imgui.button(icons_fontawesome_6.ICON_FA_ARROW_ROTATE_RIGHT):
                 current_race().start()
             imgui.set_item_tooltip("Run again")
+            imgui.end_disabled()
             imgui_kit.flow_next()  # its help, on a card
             if band_help_mark(wide):
                 show_short_note(None, (imgui.get_item_rect_min(), imgui.get_item_rect_max()), about_band=True)
@@ -4009,6 +4012,9 @@ INTRO_SEEN_PREF = "your_turn_intro_seen"
 # The pictures, as the texts name them: a check, and after a verdict or above the rows
 PICTURE_TEXTS = {bench_challenge.WHOLE_SET: "the benchmark's picture", bench_challenge.MINI_BROT: "the mini-brot"}
 ON_PICTURE = {bench_challenge.WHOLE_SET: "", bench_challenge.MINI_BROT: ", on the mini-brot"}
+# The visitor's row, after a run that stopped, by the failure's kind
+ROW_STOPS = {bench_challenge.ERROR: "Did not run", bench_challenge.TOO_SLOW: "Stopped", bench_challenge.GPU_LOST:
+             "The GPU stopped"}
 PICTURE_NAMES = {bench_challenge.WHOLE_SET: "the whole set", bench_challenge.MINI_BROT: "the mini-brot"}
 TILE_LABELS = {bench_challenge.WHOLE_SET: "The whole set", bench_challenge.MINI_BROT: "A mini-brot"}
 TILE_EM = (3.6, 2.4)  # a picture's tile: its thumbnail, in em (a phone: two thirds)
@@ -4022,7 +4028,7 @@ PASSED_MARK, FAILED_MARK, STOP_MARK = (icons_fontawesome_6.ICON_FA_CHECK, icons_
 @dataclass
 class Track:
     """A track of Your turn: its editor, the official versions it can start from, and its last run"""
-    name: str  # bench_challenge.PYTHON or GLSL
+    name: str  # bench_challenge.PYTHON_TRACK or GLSL
     starts: list[int]  # the strategies it can start from, in STRATEGIES
     max_iter: int  # its iterations per pixel, as its official rows
     editor: imgui_color_text_edit.TextEditor = field(default_factory=imgui_color_text_edit.TextEditor)
@@ -4033,7 +4039,8 @@ class Track:
     picture: np.ndarray | None = None  # the visitor's row's picture, in RGB (Python, and a failed check's)
     picture_changed: bool = False
     picture_at: float = 0.0  # when it was made, during a run
-    bests: dict[str, bench_challenge.Best] = field(default_factory=dict)  # per picture: the visitor's best
+    # Per picture, then per official version started from (its name, as Best.against): the visitor's best
+    bests: dict[str, dict[str, bench_challenge.Best]] = field(default_factory=dict)
     race_picture: str = bench_challenge.WHOLE_SET  # the picture the visitor races on, chosen in its tiles
     ran_picture: str = bench_challenge.WHOLE_SET  # the picture of the last run
     # Per picture, the last verified result: its code, and its score's phrase. A post lists those of its code
@@ -4042,7 +4049,8 @@ class Track:
     official_runs: list[tuple[int, bench_challenge.PythonRun]] = field(default_factory=list)
     undo_index: int = 0  # the editor's, at the last save
     edited_at: float | None = None  # the last edit not saved yet
-    official: Callable[[bench_challenge.View], np.ndarray] | None = None  # the official counts, per view
+    # The official shader's counts and |z| on a view (made at the first GLSL run: the GPU is there by then)
+    official_counts: Callable[[bench_challenge.View], bench_challenge.Reading] | None = None
     works: dict[str, int] = field(default_factory=dict)  # per picture: its iterations at max_iter, its speeds' numerator
 
     def code(self) -> str:
@@ -4066,7 +4074,7 @@ class YourTurn:
     note_since: float = 0.0
     glsl_picture: tuple[Any, Any] | None = None  # the visitor's shader's picture: its ImGui id, and its framebuffer
     # The official shader's picture on a picture other than the whole set (the GPU strategy keeps the whole set's)
-    official_glsl_picture: tuple[Any, Any] | None = None
+    official_glsl_pictures: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     started: bool = False
     phone_code_size_set: bool = False  # on a phone, the code starts at PHONE_CODE_SIZE, once
     tutor_message: str = ""  # the last one copied for an AI tutor
@@ -4095,43 +4103,52 @@ def start_your_turn() -> None:
         return
     YOUR_TURN.started = True
     section_of = {strategy.section: i for i, strategy in enumerate(STRATEGIES)}
-    YOUR_TURN.tracks = [Track(bench_challenge.PYTHON, [section_of["Python"], section_of["NumPy"]], SLOW_MAX_ITER, start=1),
-                        Track(bench_challenge.GLSL, [section_of["GPU"]], FAST_MAX_ITER)]
+    YOUR_TURN.tracks = [Track(bench_challenge.PYTHON_TRACK, [section_of["Python"], section_of["NumPy"]], SLOW_MAX_ITER, start=1),
+                        Track(bench_challenge.GLSL_TRACK, [section_of["GPU"]], FAST_MAX_ITER)]
     for track in YOUR_TURN.tracks:
-        language = "Python" if track.name == bench_challenge.PYTHON else "GLSL"
+        language = "Python" if track.name == bench_challenge.PYTHON_TRACK else "GLSL"
         track.editor.set_language(imgui_color_text_edit.TextEditor.lookup_language(language))
         track.editor.set_palette(imgui_color_text_edit.TextEditor.get_dark_palette())
         track.editor.set_show_whitespaces_enabled(False)
         saved_start = bench_runs.load_pref(f"your_turn_start_{track.name}")
         if saved_start.isdigit() and int(saved_start) < len(track.starts):
             track.start = int(saved_start)
-        track.editor.set_text(bench_challenge.load_code(track.name) or official_source(track.strategy()))
+        track.editor.set_text(bench_challenge.saved_code(track.name) or official_source(track.strategy()))
         track.undo_index = track.editor.get_undo_index()
         saved_picture = bench_runs.load_pref(f"your_turn_picture_{track.name}")
         if saved_picture in bench_challenge.PICTURES:
             track.race_picture = saved_picture
         for picture in bench_challenge.PICTURES:
-            best = bench_challenge.load_best(track.name, picture)
-            if best is not None:
-                track.bests[picture] = best
+            track.bests[picture] = bench_challenge.load_bests(track.name, picture)
     if bench_runs.load_pref(INTRO_SEEN_PREF) != "1":
         open_your_turn_card("intro")
 
 
-def official_python_counts(view: bench_challenge.View,
-                           found: dict[bench_challenge.View, np.ndarray] = {}) -> np.ndarray:  # noqa: B006
-    """The official counts of Python, on a view: the official NumPy's (plain Python's are the same, in doubles).
-    Computed once per view (found: the counts so far)"""
-    if view not in found:
-        numpy_code = official_source(next(k for k, s in enumerate(STRATEGIES) if s.section == "NumPy"))
-        run = bench_challenge.PythonRun(numpy_code, lambda _: np.zeros(0), SLOW_MAX_ITER, view)
-        run.start_pass(view)
-        assert run.run is not None
-        for _ in run.run:
-            pass
-        found[view] = run.iterations
-        official_python_pictures[view] = colors(run.iterations, run.last_abs_z, SLOW_MAX_ITER)
-    return found[view]
+official_python_readings: dict[bench_challenge.View, bench_challenge.Reading] = {}  # computed once per view
+# Views whose official reading computes a step at each frame, for a tile: its first display does not freeze the page
+official_python_steps: dict[bench_challenge.View, Iterator[None]] = {}
+
+
+def official_python_counts(view: bench_challenge.View) -> bench_challenge.Reading:
+    """The official counts of Python and |z|, on a view: the official NumPy's (plain Python's are the same, in
+    doubles). At once, where the check needs them"""
+    for _ in official_python_steps.pop(view, None) or official_python_computing(view):
+        pass
+    return official_python_readings[view]
+
+
+def official_python_computing(view: bench_challenge.View) -> Iterator[None]:
+    """The official NumPy on a view, a step at a time, then its reading and its picture kept"""
+    if view in official_python_readings:
+        return
+    numpy_code = official_source(next(k for k, s in enumerate(STRATEGIES) if s.section == "NumPy"))
+    run = bench_challenge.PythonRun(numpy_code, official_python_counts, SLOW_MAX_ITER, view, checked=False)
+    run.start_pass(view)
+    assert run.run is not None
+    for _ in run.run:
+        yield
+    official_python_readings[view] = bench_challenge.Reading(run.iterations, run.last_abs_z)
+    official_python_pictures[view] = colors(run.iterations, run.last_abs_z, SLOW_MAX_ITER)
 
 
 official_times: dict[tuple[int, str], float] = {}  # an official Python version's time on a picture, but the whole set's
@@ -4152,15 +4169,15 @@ def official_seconds(i: int, picture: str, track: Track) -> float | None:
 def track_work(track: Track, picture: str) -> int:
     """The iterations of a picture at the track's limit, counted once"""
     if picture not in track.works:
-        counts = official_python_counts if track.name == bench_challenge.PYTHON else official_glsl_counts(track)
-        track.works[picture] = int(counts(bench_challenge.PICTURES[picture]).sum())
+        counts = official_python_counts if track.name == bench_challenge.PYTHON_TRACK else official_glsl_counts(track)
+        track.works[picture] = int(counts(bench_challenge.PICTURES[picture]).counts.sum())
     return track.works[picture]
 
 
-def official_glsl_counts(track: Track) -> Callable[[bench_challenge.View], np.ndarray]:
-    if track.official is None:
-        track.official = bench_challenge.official_glsl_counts(GPU, track.max_iter)
-    return track.official
+def official_glsl_counts(track: Track) -> Callable[[bench_challenge.View], bench_challenge.Reading]:
+    if track.official_counts is None:
+        track.official_counts = bench_challenge.official_glsl_counts(GPU, track.max_iter)
+    return track.official_counts
 
 
 def python_speed(picture: str) -> float | None:
@@ -4185,7 +4202,7 @@ def can_run() -> str:
     if current_race().is_computing():
         return "The benchmark is running: Run waits for its end."
     track = YOUR_TURN.track()
-    if track.name == bench_challenge.GLSL and GPU is None:
+    if track.name == bench_challenge.GLSL_TRACK and GPU is None:
         return f"No GPU here: {GPU_ERROR}"
     return ""
 
@@ -4197,7 +4214,7 @@ def run_track(track: Track) -> None:
     track.ran_from, track.ran_code, track.picture = track.strategy(), track.code(), None
     track.ran_picture = picture = track.race_picture
     view = bench_challenge.PICTURES[picture]
-    if track.name == bench_challenge.PYTHON:
+    if track.name == bench_challenge.PYTHON_TRACK:
         track.run = bench_challenge.PythonRun(track.ran_code, official_python_counts, track.max_iter, view)
         if picture != bench_challenge.WHOLE_SET:  # the official versions are timed there first, once
             track.official_runs = [(i, bench_challenge.PythonRun(official_source(i), official_python_counts,
@@ -4217,15 +4234,27 @@ def official_glsl_framebuffer(picture: str) -> Any:
     """Where the official shader draws a picture: the GPU strategy's own texture for the whole set, else its own"""
     if picture == bench_challenge.WHOLE_SET:
         return None
-    if YOUR_TURN.official_glsl_picture is None:
-        YOUR_TURN.official_glsl_picture = GPU.new_picture()
+    if picture not in YOUR_TURN.official_glsl_pictures:
+        YOUR_TURN.official_glsl_pictures[picture] = GPU.new_picture()
         GPU.draw(*bench_challenge.PICTURES[picture].grid(), FAST_MAX_ITER,
-                 framebuffer=YOUR_TURN.official_glsl_picture[1])
-    return YOUR_TURN.official_glsl_picture[1]
+                 framebuffer=YOUR_TURN.official_glsl_pictures[picture][1])
+    return YOUR_TURN.official_glsl_pictures[picture][1]
+
+
+def your_turn_computes() -> bool:
+    """A run of Your turn computes: the benchmark waits, as Your turn waits for it"""
+    return any(track.run is not None and not track.run.outcome.done for track in YOUR_TURN.tracks)
 
 
 def advance_your_turn() -> None:
-    """At each frame, whatever the place: the run that computes, if any"""
+    """At each frame, whatever the place: the run that computes, if any, and the official pictures on their way"""
+    for view, steps in list(official_python_steps.items()):
+        slice_end = time.perf_counter() + SLICE_SECONDS
+        while time.perf_counter() < slice_end and next(steps, "done") != "done":
+            pass
+        if view in official_python_readings:
+            official_python_steps.pop(view, None)
+        hello_imgui.request_refresh()
     for track in YOUR_TURN.tracks:
         run = track.run
         if run is None or (run.outcome.done and track.picture is not None):
@@ -4273,8 +4302,8 @@ def finish_run(track: Track) -> None:
         if failed is not None:
             track.picture = colors(run.iterations, run.last_abs_z, track.max_iter)
     elif failed is not None:
-        counts = run.counts[failed.view]
-        track.picture = colors(counts, np.full(counts.shape, 2.0, np.float32), track.max_iter)
+        reading = run.counts[failed.view]
+        track.picture = colors(reading.counts, reading.abs_z, track.max_iter)
     if failed is not None and track.picture is not None:
         track.picture[failed.differs] = DIFFERS_COLOR
     track.picture_changed = True
@@ -4285,12 +4314,12 @@ def finish_run(track: Track) -> None:
     if outcome.verified and score:
         track.verified[track.ran_picture] = (track.ran_code, score_phrase(score, AGAINST_NAMES[STRATEGIES[
             track.ran_from].section]))
-    best = track.bests.get(track.ran_picture)
+    against = AGAINST_NAMES[STRATEGIES[track.ran_from].section]
+    bests = track.bests.setdefault(track.ran_picture, {})  # a score compares with its starting version's only
+    best = bests.get(against)
     if outcome.verified and score and (best is None or score > best.score):
-        best = bench_challenge.Best(score, AGAINST_NAMES[STRATEGIES[track.ran_from].section],
-                                    bench_challenge.now_text(), track.ran_code)
-        track.bests[track.ran_picture] = best
-        bench_challenge.save_best(track.name, track.ran_picture, best)
+        bests[against] = bench_challenge.Best(score, against, bench_challenge.now_text(), track.ran_code)
+        bench_challenge.save_bests(track.name, track.ran_picture, bests)
 
 
 def show_run_failure(track: Track) -> None:
@@ -4335,10 +4364,10 @@ def follow_edits(track: Track) -> None:
 
 def load_official(track: Track, start: int) -> None:
     track.start = start
-    load_code(track, official_source(track.strategy()))
+    replace_code(track, official_source(track.strategy()))
 
 
-def load_code(track: Track, code: str) -> None:
+def replace_code(track: Track, code: str) -> None:
     """Code in the editor, in place of the visitor's: the markers go, and it is saved"""
     track.editor.set_text(code)
     track.editor.clear_markers()
@@ -4422,7 +4451,7 @@ def challenge_row(text: RowText, width: float, height: float, picture: Callable[
     if text.gain_value:
         low, high = (math.log10(g) for g in GAINS)
         share = min(1.0, max(GAIN_STUB, (math.log10(text.gain_value) - low) / (high - low)))
-        is_gpu = YOUR_TURN.track().name == bench_challenge.GLSL
+        is_gpu = YOUR_TURN.track().name == bench_challenge.GLSL_TRACK
         color = imgui.get_color_u32(hex_color(GOLD)) if is_gpu else unit_color("M")
         if text.failed:
             color = imgui.get_color_u32(imgui.Col_.text_disabled)
@@ -4485,9 +4514,13 @@ def official_picture(i: int, picture: str, where: str = "row", dimmed: bool = Fa
     def show(size: ImVec2) -> None:
         if STRATEGIES[i].on_gpu and GPU is not None:
             imgui.image(imgui.ImTextureRef(official_glsl_picture_id(picture)), size)
-        else:
-            official_python_counts(view)  # its picture too, once
+        elif view in official_python_pictures:
             show_rgb(f"##your turn {i} {picture} {where}", official_python_pictures[view], size.x)
+        else:  # computed a step at each frame: a picture not computed yet meanwhile
+            official_python_steps.setdefault(view, official_python_computing(view))
+            imgui.dummy(size)
+            imgui.get_window_draw_list().add_rect_filled(imgui.get_item_rect_min(), imgui.get_item_rect_max(),
+                                                         imgui.get_color_u32(ImVec4(*NOT_YET, 255) / 255))
         if dimmed:  # a veil of the window's color (an image of immvision ignores the style's alpha)
             ground_color = imgui.get_style_color_vec4(imgui.Col_.window_bg)
             imgui.get_window_draw_list().add_rect_filled(
@@ -4498,8 +4531,7 @@ def official_picture(i: int, picture: str, where: str = "row", dimmed: bool = Fa
 
 def official_glsl_picture_id(picture: str) -> Any:
     official_glsl_framebuffer(picture)
-    assert YOUR_TURN.official_glsl_picture is not None
-    return YOUR_TURN.official_glsl_picture[0]
+    return YOUR_TURN.official_glsl_pictures[picture][0]
 
 
 def yours_row(track: Track, width: float, height: float) -> None:
@@ -4509,7 +4541,7 @@ def yours_row(track: Track, width: float, height: float) -> None:
         return
     outcome = run.outcome
     nothing_ran = outcome.done and outcome.best is None and not run.progress
-    if nothing_ran and outcome.failure is not None and "slow" not in outcome.failure.title.lower():
+    if nothing_ran and outcome.failure is not None and outcome.failure.kind == bench_challenge.ERROR:
         return  # a compile error, an error at once: the official row still shows, alone
     against = START_NAMES[STRATEGIES[track.ran_from].section]
     reference = python_speed(track.ran_picture)
@@ -4523,10 +4555,10 @@ def yours_row(track: Track, width: float, height: float) -> None:
             f"Timing: run {outcome.runs + 1}"
         gain_text = ""
     elif outcome.failure is not None and outcome.best is None:
-        line, gain_text = "Stopped" if "slow" in outcome.failure.title.lower() else "Did not run", ""
+        line, gain_text = ROW_STOPS[outcome.failure.kind], ""
     else:
         line = f"{speed_text(speed)} iterations/s" if speed else ""
-        if outcome.best and track.name == bench_challenge.PYTHON:
+        if outcome.best and track.name == bench_challenge.PYTHON_TRACK:
             line += f" \u00b7 the picture in {seconds_text(outcome.best)}"
         gain_text = (f"{'' if outcome.verified else ROUGHLY}{bench_challenge.score_text(gain_value)}"
                      if gain_value else "")
@@ -4534,7 +4566,7 @@ def yours_row(track: Track, width: float, height: float) -> None:
     text = RowText("Yours", f", from {against}", line, gain_text, gain_value, yours=True, failed=failed)
 
     def picture(size: ImVec2) -> None:
-        shows_texture = track.name == bench_challenge.GLSL and not failed and YOUR_TURN.glsl_picture is not None
+        shows_texture = track.name == bench_challenge.GLSL_TRACK and not failed and YOUR_TURN.glsl_picture is not None
         if shows_texture and outcome.best is not None:
             assert YOUR_TURN.glsl_picture is not None
             imgui.image(imgui.ImTextureRef(YOUR_TURN.glsl_picture[0]), size)
@@ -4669,7 +4701,7 @@ def check_sentence(track: Track, outcome: bench_challenge.Outcome) -> str:
     tolerance = bench_challenge.TOLERANCES[track.name]
     worst = bench_challenge.share_text(outcome.worst_share())
     hidden = len(bench_challenge.HIDDEN_VIEWS)
-    if track.name == bench_challenge.PYTHON:
+    if track.name == bench_challenge.PYTHON_TRACK:
         detail = f"{worst} of pixels off by 1" if outcome.worst_share() else "every pixel"
     else:
         detail = f"float32: {worst} of pixels differ, where rounding decides; up to {tolerance.text()} may"
@@ -4683,39 +4715,40 @@ def verdict(track: Track, wide: bool, width: float) -> None:
         return
     outcome, against = run.outcome, AGAINST_NAMES[STRATEGIES[track.ran_from].section]
     failure, failed, score = outcome.failure, outcome.failed_check, track_score(track)
-    if failure is not None and outcome.best is None or failure is not None and failure.line:
-        kind = "warn" if "slow" in failure.title.lower() else "bad"
-        with verdict_box(kind, width):
-            verdict_title(STOP_MARK if kind == "warn" else FAILED_MARK, kind, failure.title, wide)
+    if failure is not None:  # an error (red), or a stop (orange)
+        is_error = failure.kind == bench_challenge.ERROR
+        box = "bad" if is_error else "warn"
+        with verdict_box(box, width):
+            verdict_title(FAILED_MARK if is_error else STOP_MARK, box, failure.title, wide)
             where = f"Line {failure.line}: " if failure.line and not failure.text.startswith("Line") else ""
             text = f"{where}{failure.text}".rstrip(".") + "."
-            if outcome.best is None and not run.progress and kind != "warn":
+            if is_error and outcome.best is None and not run.progress:
                 text += " Nothing ran: the official row still shows."
             verdict_small(text)
-        return
-    if failure is not None:  # the GPU stopped during the timing
-        with verdict_box("warn", width):
-            verdict_title(STOP_MARK, "warn", failure.title, wide)
-            verdict_small(failure.text)
         return
     if failed is not None:
         tolerance = bench_challenge.TOLERANCES[track.name]
         view_text = "On a hidden view, " if failed.view > 0 else ""
         share = bench_challenge.share_text(failed.share)
+        what = f"{share} of pixels differ, in red"
         allowed = f"up to {tolerance.text()} may differ"
-        more = f", {failed.off_by_more} of them by more than {tolerance.by}" if failed.off_by_more and \
-            failed.share <= tolerance.share else ""
+        if failed.off_by_more and failed.share <= tolerance.share:
+            what = f"{share} of pixels differ, {failed.off_by_more} of them by more than {tolerance.by}, in red"
+        elif failed.too_many_flips and failed.share <= tolerance.share:
+            what = (f"{bench_challenge.share_text(failed.flips)} of pixels are in the set in one version and escape in "
+                    "the other, in red")
+            allowed = f"up to {bench_challenge.share_text(tolerance.flips or 0.0)} may"
         with verdict_box("bad", width):
             verdict_title(FAILED_MARK, "bad", "Not the same picture", wide)
             if wide:
-                verdict_small(f"{view_text}{share} of pixels differ{more}, in red on your row's picture ({allowed}). "
-                              "Your time is shown, but it is not a win.")
+                verdict_small(f"{view_text}{what} on your row's picture ({allowed}). Your time is shown, but it is not "
+                              "a win.")
                 imgui.begin_disabled()
                 imgui.button("Post my result")
                 imgui.end_disabled()
                 imgui.same_line()
             else:  # a phone: short, the rest of the room for the code
-                verdict_small(f"{view_text}{share} of pixels differ{more}, in red ({allowed}).")
+                verdict_small(f"{view_text}{what} ({allowed}).")
             if imgui.button("Show the differences"):
                 open_your_turn_card("differences")
         return
@@ -4724,7 +4757,7 @@ def verdict(track: Track, wide: bool, width: float) -> None:
     with verdict_box("ok", width):
         verdict_title(PASSED_MARK, "ok", score_phrase(score, against) + ON_PICTURE[track.ran_picture], wide)
         runs = f"Best of {outcome.runs} run{'s' if outcome.runs > 1 else ''}"
-        compile_note = ", compile time excluded" if track.name == bench_challenge.GLSL else ""
+        compile_note = ", compile time excluded" if track.name == bench_challenge.GLSL_TRACK else ""
         if not wide:  # a phone: short, Post in the run bar
             verdict_small(f"Same counts on all {len(bench_challenge.CHECK_VIEWS)} views. {runs}.")
             return
@@ -4735,8 +4768,9 @@ def verdict(track: Track, wide: bool, width: float) -> None:
 
 
 def best_line(track: Track) -> None:
-    """The visitor's best verified result on this track, on this device, and a button that loads its code"""
-    best = track.bests.get(track.race_picture)
+    """The visitor's best verified result on this track, on this picture, from the official version it starts from,
+    on this device, and a button that loads its code"""
+    best = track.bests.get(track.race_picture, {}).get(AGAINST_NAMES[STRATEGIES[track.strategy()].section])
     if best is None:
         return
     with imgui_kit.flow("your best"):
@@ -4750,12 +4784,12 @@ def best_line(track: Track) -> None:
         load_clicked = imgui.small_button("Load its code")
     if load_clicked:
         ask_first("Load the code of your best? Your code here will be replaced.",
-                  functools.partial(load_code, track, best.code), track)
+                  functools.partial(replace_code, track, best.code), track)
 
 
 def reading_links(track: Track) -> None:
     """A few links to read, and more under a fold"""
-    name = "Python" if track.name == bench_challenge.PYTHON else "GLSL"
+    name = "Python" if track.name == bench_challenge.PYTHON_TRACK else "GLSL"
     push_font_at(None, em_size(0.9))
     dimmed_text("To read")
     rich_md.render(section_text(f"Your turn, {name} reading"))
@@ -4858,7 +4892,7 @@ def editor_bar(track: Track, wide: bool) -> None:
             download_script(track)
         imgui.set_item_tooltip(f"{bench_challenge.SCRIPTS[track.name]}: your code, its check and its timing, to run "
                                "on your machine")
-        if track.name == bench_challenge.GLSL:
+        if track.name == bench_challenge.GLSL_TRACK:
             experimental_tag()
         imgui.end_group()
         imgui_kit.flow_next()

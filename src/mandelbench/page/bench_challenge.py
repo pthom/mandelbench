@@ -24,7 +24,7 @@ import numpy as np
 from bench_runs import load_pref, save_pref
 
 HERE = Path(__file__).parent
-PYTHON, GLSL = "python", "glsl"  # the two tracks
+PYTHON_TRACK, GLSL_TRACK = "python", "glsl"  # the two tracks (their names, in the page's storage)
 YOUR_CODE = "<your code>"  # the visitor's code, as Python names it in a traceback
 
 
@@ -45,7 +45,10 @@ class View:
 BENCHMARK_VIEW = View((-0.6, 0.0), 3.4, (480, 320))  # as mandelbench.py's CENTER, VIEW_WIDTH, WIDTH and HEIGHT
 # Other places, off the real axis (a version that mirrors the benchmark's symmetric picture fails there), and
 # smaller: they add little to a run
-HIDDEN_VIEWS = [View((-0.5, 0.6), 1.2, (120, 80)), View((-1.3, 0.05), 0.4, (120, 80)), View((0.3, -0.5), 0.6, (120, 80))]
+# The last one, at the seahorse valley's neck: its pixels escape late (800 to 3 000 iterations), smoothly, so float32
+# rounding barely changes them, while a version that stops early marks them "in the set"
+HIDDEN_VIEWS = [View((-0.5, 0.6), 1.2, (120, 80)), View((-1.3, 0.05), 0.4, (120, 80)),
+                View((0.3, -0.5), 0.6, (120, 80)), View((-0.75, 0.0025), 0.003, (120, 80))]
 CHECK_VIEWS = [BENCHMARK_VIEW, *HIDDEN_VIEWS]
 # The pictures a version races on: the benchmark's, and a harder one, where the easy trick (the cardioid test) gains
 # nothing, and two honest float32 loops still give the same picture
@@ -64,6 +67,7 @@ class Tolerance:
     """How far a version's counts may be from the official ones, and still make the same picture"""
     share: float  # the pixels that may differ, as a share of the picture's
     by: int | None  # and by this many iterations at most (None: any)
+    flips: float | None = None  # and the share that may be "in the set" in one version and escape in the other
 
     def text(self) -> str:
         """For the verdict: "0.1% by 1 iteration", "3%" """
@@ -73,8 +77,23 @@ class Tolerance:
 
 # Python computes in doubles: rewriting the loop leaves its counts exact. The GPU computes in float32: two versions of
 # the same loop, rounded differently by the compiler, differ by many iterations on a few pixels near the set's edge
-# (0.4% to 1.8% of them on a Mac's GPU, at 4096 iterations). A wrong radius changes more than half of them.
-TOLERANCES = {PYTHON: Tolerance(0.001, 1), GLSL: Tolerance(0.03, None)}
+# (0.4% to 1.8% of them on a Mac's GPU, at 4096 iterations). A wrong radius changes more than half of them. Few of
+# those pixels flip between "in the set" and "escaped" (0.05% at most), where a version that stops at 256 iterations
+# flips 0.2% to 0.8%, and all the neck's late escapes.
+TOLERANCES = {PYTHON_TRACK: Tolerance(0.001, 1), GLSL_TRACK: Tolerance(0.03, None, flips=0.001)}
+
+
+# The smooth colors come from |z| at the escape. In doubles, on a pixel with the same count, it may differ by this share.
+# In float32, it varies as the counts do near the set's edge: it must only be the escape's, past the radius, below the
+# next step's bound (ESCAPE_RADIUS^2 + |c|, the views' |c| below 4); and 1% below the radius, for its 16 bits read back
+Z_TOLERANCE = 0.01
+
+
+@dataclass
+class Reading:
+    """What a version computed on a view: each pixel's count, and |z| then"""
+    counts: np.ndarray
+    abs_z: np.ndarray
 
 
 @dataclass
@@ -84,22 +103,39 @@ class Check:
     off_by_more: int  # how many differ by more than the tolerance allows (all of them, beyond its share)
     tolerance: Tolerance
     view: int  # in its run's views (check_views): 0 is the picture it races on
+    flips: float = 0.0  # the share of pixels "in the set" in one version, escaped in the other
 
     @property
     def share(self) -> float:
         return float(self.differs.mean())
 
     @property
+    def too_many_flips(self) -> bool:
+        return self.tolerance.flips is not None and self.flips > self.tolerance.flips
+
+    @property
     def passed(self) -> bool:
-        return self.share <= self.tolerance.share and self.off_by_more == 0
+        return self.share <= self.tolerance.share and self.off_by_more == 0 and not self.too_many_flips
 
 
-def check(counts: np.ndarray, official: np.ndarray, tolerance: Tolerance, view: int) -> Check:
+def check(yours: Reading, official: Reading, tolerance: Tolerance, view: int, max_iter: int) -> Check:
     """A version's counts against the official ones, on a view of its run (view: its index). A count left at -1 (a
-    pixel never computed) differs."""
-    gap = np.abs(counts.astype(np.int64) - official)
-    off_by_more = 0 if tolerance.by is None else int(np.count_nonzero(gap > tolerance.by))
-    return Check(gap > 0, off_by_more, tolerance, view)
+    pixel never computed) differs. So does |z|, beyond Z_TOLERANCE, on an escaped pixel of the same count."""
+    counts = yours.counts
+    gap = np.abs(counts.astype(np.int64) - official.counts)
+    escaped = counts < max_iter
+    abs_z = yours.abs_z.astype(np.float64)
+    off_by_more = 0
+    if tolerance.by is None:  # float32: the escape's |z|, else the pixel differs (a NaN too)
+        is_escape_z = (abs_z > (1 - Z_TOLERANCE) * ESCAPE_RADIUS) & (abs_z < ESCAPE_RADIUS ** 2 + 4)
+        z_differs = escaped & ~is_escape_z
+    else:  # doubles: the same |z|, on the same count; else never a rounding, but another iteration's, or none
+        with np.errstate(divide="ignore", invalid="ignore"):
+            z_ratio = abs_z / official.abs_z
+        z_differs = escaped & (gap == 0) & ~(np.abs(z_ratio - 1) <= Z_TOLERANCE)
+        off_by_more = int(np.count_nonzero(gap > tolerance.by)) + int(np.count_nonzero(z_differs))
+    flips = float(((counts >= max_iter) != (official.counts >= max_iter)).mean())
+    return Check((gap > 0) | z_differs, off_by_more, tolerance, view, flips)
 
 
 def share_text(share: float) -> str:
@@ -174,13 +210,15 @@ def starting_code(official_source: str) -> str:
 # ======================================================================================================================
 STEP_MAX_SECONDS = 2.0  # a step of the visitor's Python (between two yields) that lasts longer stops the run
 PICTURE_MAX_SECONDS = 30.0  # and so does a pace at which the whole picture would take longer
-TIMING_SECONDS = 2.0  # after the check, the benchmark's picture runs again until this much computing time has passed
-TIMING_RUNS = 3  # or this many runs, at least
+# The timing, as the benchmark times the official strategies (REPEAT_SECONDS in mandelbench.py): the picture runs again
+# until this much computing time has passed, twice at least (once, for a run this long)
+TIMING_SECONDS = 0.5
+LONG_RUN_SECONDS = 1.0
+TIMING_MAX_SECONDS = 10.0  # and never longer
 GLSL_ROUNDS = 5  # the GPU: this many timings of each shader, the official and the visitor's, in turn
 GLSL_WARM_UP_SECONDS = 2.0  # before them, both shaders compute for this long: an idle card is slow at first
 GLSL_TIMING_SECONDS = 0.1  # one timing, as the benchmark's (GPU_TIMING_SECONDS)
 GLSL_PICTURE_MAX_SECONDS = (2.0, 0.3)  # a shader slower than this per picture is not timed: a computer's GPU, a phone's
-PHONE_MAX_ITER = 16000  # a phone's GPU dies on a longer loop for one pixel (as the tour's)
 WARM_UP_PIXELS = (8, 8)  # the shader's first draw, untimed: its size
 
 
@@ -190,6 +228,7 @@ class Failure:
     title: str  # "The shader did not compile", "Stopped after one row"
     text: str  # the details: the compiler's message, "the whole picture would take about 18 minutes"
     line: int = 0  # from 1, in the editor
+    kind: str = "error"  # ERROR, TOO_SLOW or GPU_LOST
 
 
 @dataclass
@@ -216,6 +255,12 @@ class Outcome:
         return max((one.share for one in self.checks), default=0.0)
 
 
+ERROR, TOO_SLOW, GPU_LOST = "error", "too slow", "GPU lost"  # the kinds of a Failure
+RUN_ENDED = object()  # what next() gives at the end of the visitor's generator: a bare yield gives None
+# The visitor's code: any error, at its line, and exit() too (SystemExit): the page goes on
+YOUR_ERRORS = (Exception, SystemExit)
+
+
 def your_line(error: BaseException) -> int:
     """The line of the visitor's code where an error happened, from 1 (0: not in it)"""
     if isinstance(error, SyntaxError) and error.filename == YOUR_CODE:
@@ -226,6 +271,8 @@ def your_line(error: BaseException) -> int:
 
 def error_text(error: BaseException) -> str:
     """The exception's last line, as Python prints it"""
+    if isinstance(error, SystemExit):
+        return "exit() was called"
     if isinstance(error, SyntaxError):
         return f"{type(error).__name__}: {error.msg}"
     return traceback.format_exception_only(error)[-1].strip()
@@ -234,11 +281,12 @@ def error_text(error: BaseException) -> str:
 class PythonRun:
     """The visitor's my_strategy(), run on the main thread as the official ones: a step between two of its yields at a
     time. It runs on the benchmark's picture, checked; then on the hidden views, checked; then again on the benchmark's
-    picture, timed, until TIMING_SECONDS or TIMING_RUNS. A failed check ends the run, its time kept.
-    Each run executes the code again, in a new module, and its time counts that too: nothing computed in a run is left
-    for the next one."""
+    picture, timed as the benchmark times the official versions (TIMING_SECONDS). A failed check ends the run, its time
+    kept.
+    Each run executes the code again, in a new module, and its time counts that too: a fresh start for each run. A cache
+    kept elsewhere on purpose would escape it: people read the posts."""
 
-    def __init__(self, code: str, official_counts: Callable[[View], np.ndarray], max_iter: int,
+    def __init__(self, code: str, official_counts: Callable[[View], Reading], max_iter: int,
                  picture: View = BENCHMARK_VIEW, checked: bool = True) -> None:
         """picture: the one it races on. checked: False times it only (an official version, on a new picture)"""
         self.official_counts, self.max_iter, self.picture_view = official_counts, max_iter, picture
@@ -263,7 +311,7 @@ class PythonRun:
                 self.stop(Failure("my_strategy() must yield", "Yield your progress (0 to 1) now and then, as the "
                                   "official code does: without it, the page would freeze until the end.",
                                   strategy.__code__.co_firstlineno))
-        except Exception as error:  # noqa: BLE001  # the visitor's code: any error, at its line
+        except YOUR_ERRORS as error:
             self.stop(Failure("Your code did not run", error_text(error), your_line(error)))
 
     def my_strategy(self, view: View) -> Any:
@@ -299,16 +347,19 @@ class PythonRun:
                     self.start_pass(self.views_left[0] if self.views_left else self.picture_view)
                 assert self.run is not None
                 start = time.perf_counter()
-                progress = next(self.run, None)
-            except Exception as error:  # noqa: BLE001  # the visitor's code: any error, at its line
+                progress: Any = next(self.run, RUN_ENDED)
+            except YOUR_ERRORS as error:
                 self.stop(Failure("Your code stopped on an error", error_text(error), your_line(error)))
                 return
             step = time.perf_counter() - start
             self.pass_seconds += step
-            if progress is None:
+            if progress is RUN_ENDED:
                 self.end_pass()
                 continue
-            self.progress = float(progress) if isinstance(progress, (int, float)) else self.progress
+            try:  # a progress of any number type (a bare yield: none)
+                self.progress = float(progress)
+            except (TypeError, ValueError):
+                pass
             whole = self.pass_seconds / self.progress if self.progress > 0 else 0.0  # at this pace
             if step > STEP_MAX_SECONDS or whole > PICTURE_MAX_SECONDS:
                 self.stop_slow(step, whole)
@@ -323,7 +374,7 @@ class PythonRun:
             text = f"One step between two yields took {step:.1f} s: {estimate}, and freeze the page meanwhile."
         else:
             text = f"At this pace, {estimate}, and the page would stutter meanwhile."
-        self.stop(Failure("Stopped: too slow", f"{text} Your code is saved."))
+        self.stop(Failure("Stopped: too slow", f"{text} Your code is saved.", kind=TOO_SLOW))
 
     def end_pass(self) -> None:
         """A run of my_strategy() is done: checked while the views are left, else timed"""
@@ -333,13 +384,16 @@ class PythonRun:
             if view is self.picture_view:
                 self.picture = (self.iterations, self.last_abs_z)
                 self.time_pass()
-            self.outcome.checks.append(check(self.iterations, self.official_counts(view), TOLERANCES[PYTHON],
-                                             self.views.index(view)))
+            self.outcome.checks.append(check(Reading(self.iterations, self.last_abs_z), self.official_counts(view),
+                                             TOLERANCES[PYTHON_TRACK],
+                                             self.views.index(view), self.max_iter))
             if not self.outcome.checks[-1].passed:
                 self.stop()
             return
         self.time_pass()
-        if self.timing_seconds >= TIMING_SECONDS or self.outcome.runs >= TIMING_RUNS:
+        best = self.outcome.best or 0.0
+        ran_enough = self.outcome.runs >= 2 or best >= LONG_RUN_SECONDS
+        if ran_enough and self.timing_seconds >= TIMING_SECONDS or self.timing_seconds >= TIMING_MAX_SECONDS:
             self.stop()
 
     def time_pass(self) -> None:
@@ -371,17 +425,17 @@ class ShaderRun:
     failed check skips the other views, its time still taken. One step at each frame."""
 
     def __init__(self, gpu: Any, code: str, picture_framebuffer: Any, max_iter: int, on_phone: bool,
-                 official_counts: Callable[[View], np.ndarray], picture: View = BENCHMARK_VIEW,
+                 official_counts: Callable[[View], Reading], picture: View = BENCHMARK_VIEW,
                  official_framebuffer: Any = None) -> None:
         """official_framebuffer: where the official shader's picture goes (None: the GPU strategy's own)"""
         self.gpu, self.framebuffer, self.official_counts = gpu, picture_framebuffer, official_counts
         self.official_framebuffer = official_framebuffer
         self.views = check_views(picture)
-        self.max_iter = min(max_iter, PHONE_MAX_ITER) if on_phone else max_iter
+        self.max_iter = max_iter  # the pictures' 4096 stay below a phone GPU's limit (the tour's: 16 000)
         self.picture_max_seconds = GLSL_PICTURE_MAX_SECONDS[1 if on_phone else 0]
         self.outcome = Outcome()
         self.shaders: Any = None
-        self.counts: dict[int, np.ndarray] = {}  # by view, in self.views: its counts, read back
+        self.counts: dict[int, Reading] = {}  # by view, in self.views: its counts and |z|, read back
         self.progress = 0.0
         self.steps = self.all_steps()
         try:
@@ -402,14 +456,15 @@ class ShaderRun:
         if next(self.steps, "done") == "done":
             self.stop(self.outcome.failure)
         elif self.gpu.is_lost():
-            self.stop(Failure("The GPU stopped", "The browser took the GPU back: reload the page. Your code is saved."))
+            self.stop(Failure("The GPU stopped", "The browser took the GPU back: reload the page. Your code is saved.",
+                              kind=GPU_LOST))
 
     def all_steps(self) -> Iterator[None]:
         views = [*range(1, len(self.views)), 0]  # the hidden views first, the picture last
         rounds = len(views) + 1  # for the progress: the checks, then the timing
         # A few pixels first, untimed: a driver may compile the shader at its first draw, which the probe of the first
         # view must not count
-        self.gpu.counts(self.shaders, *self.views[1].grid(), self.max_iter, *WARM_UP_PIXELS)
+        self.gpu.read_back(self.shaders, *self.views[1].grid(), self.max_iter, *WARM_UP_PIXELS)
         yield
         for k, i in enumerate(views):
             self.progress = k / rounds
@@ -431,15 +486,17 @@ class ShaderRun:
         """A view's counts, read back and checked. False: the shader is too slow to go on"""
         view = self.views[i]
         start = time.perf_counter()
-        self.counts[i] = self.gpu.counts(self.shaders, *view.grid(), self.max_iter, *view.pixels)
+        self.counts[i] = Reading(*self.gpu.read_back(self.shaders, *view.grid(), self.max_iter, *view.pixels))
         seconds = time.perf_counter() - start
         picture_pixels = self.views[0].pixels[0] * self.views[0].pixels[1]
         whole = seconds * picture_pixels / (view.pixels[0] * view.pixels[1])  # the whole picture, about
         if whole > self.picture_max_seconds:
             self.stop(Failure("Too slow to time here", f"Your shader would take about {whole:.1f} s per picture on "
-                              "this GPU: the page does not time it, to keep the GPU alive. Your code is saved."))
+                              "this GPU: the page does not time it, to keep the GPU alive. Your code is saved.",
+                              kind=TOO_SLOW))
             return False
-        self.outcome.checks = [check(self.counts[j], self.official_counts(self.views[j]), TOLERANCES[GLSL], j)
+        self.outcome.checks = [check(self.counts[j], self.official_counts(self.views[j]), TOLERANCES[GLSL_TRACK], j,
+                                     self.max_iter)
                                for j in sorted(self.counts)]  # in the views' order
         return True
 
@@ -457,13 +514,13 @@ class ShaderRun:
             outcome.runs += 1
 
 
-def official_glsl_counts(gpu: Any, max_iter: int) -> Callable[[View], np.ndarray]:
-    """The official shader's counts on each view, computed once"""
-    found: dict[View, np.ndarray] = {}
+def official_glsl_counts(gpu: Any, max_iter: int) -> Callable[[View], Reading]:
+    """The official shader's counts and |z| on each view, computed once"""
+    found: dict[View, Reading] = {}
 
-    def counts(view: View) -> np.ndarray:
+    def counts(view: View) -> Reading:
         if view not in found:
-            found[view] = gpu.counts(gpu.official, *view.grid(), max_iter, *view.pixels)
+            found[view] = Reading(*gpu.read_back(gpu.official, *view.grid(), max_iter, *view.pixels))
         return found[view]
     return counts
 
@@ -481,7 +538,7 @@ class Best:
     code: str
 
 
-def load_code(track: str) -> str:
+def saved_code(track: str) -> str:
     """The code saved for a track ("": none yet)"""
     text = load_pref(f"your_turn_code_{track}")
     try:
@@ -495,20 +552,24 @@ def save_code(track: str, code: str) -> None:
 
 
 def best_key(track: str, picture: str) -> str:
-    """The whole set keeps the key it had before the pictures"""
-    return f"your_turn_best_{track}" if picture == "whole set" else f"your_turn_best_{track}_{picture}"
+    """Where a track's bests on a picture are kept"""
+    return f"your_turn_best_{track}" if picture == WHOLE_SET else f"your_turn_best_{track}_{picture}"
 
 
-def load_best(track: str, picture: str) -> Best | None:
+def load_bests(track: str, picture: str) -> dict[str, Best]:
+    """A track's bests on a picture, one per official version they started from (its name, as Best.against)"""
     text = load_pref(best_key(track, picture))
     try:
-        return Best(**json.loads(text)) if text else None
-    except (ValueError, TypeError):
-        return None
+        kept = json.loads(text) if text else {}
+        if "score" in kept:  # one Best alone, as the first version of the page kept it
+            kept = {kept["against"]: kept}
+        return {against: Best(**best) for against, best in kept.items()}
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return {}
 
 
-def save_best(track: str, picture: str, best: Best) -> None:
-    save_pref(best_key(track, picture), json.dumps(best.__dict__))
+def save_bests(track: str, picture: str, bests: dict[str, Best]) -> None:
+    save_pref(best_key(track, picture), json.dumps({against: best.__dict__ for against, best in bests.items()}))
 
 
 def now_text() -> str:
@@ -520,9 +581,9 @@ def now_text() -> str:
 # ======================================================================================================================
 # Each result is a discussion of its own, in its track's category of pthom/mandelbench, where upvotes are the votes.
 # The address opens GitHub's "new discussion" page, prefilled
-NEW_DISCUSSION_URLS = {PYTHON: "https://github.com/pthom/mandelbench/discussions/new?category=your-turn-python",
-                       GLSL: "https://github.com/pthom/mandelbench/discussions/new?category=your-turn-glsl"}
-TRACK_TITLES = {PYTHON: "Your turn: Python", GLSL: "Your turn: GLSL"}
+NEW_DISCUSSION_URLS = {PYTHON_TRACK: "https://github.com/pthom/mandelbench/discussions/new?category=your-turn-python",
+                       GLSL_TRACK: "https://github.com/pthom/mandelbench/discussions/new?category=your-turn-glsl"}
+TRACK_TITLES = {PYTHON_TRACK: "Your turn: Python", GLSL_TRACK: "Your turn: GLSL"}
 URL_MAX_LENGTH = 8000  # GitHub refuses longer addresses: a longer text goes to the clipboard, and the page asks for it
 
 
@@ -543,7 +604,7 @@ def post_text(track: str, started_from: str, scores: list[tuple[str, str]], chec
               with_ai: bool | None, code: str) -> str:
     """The result, as markdown: each picture's score for this code (a picture and its phrase), the check (as the
     verdict words it), the device, the use of AI (None: not answered yet), then the code"""
-    language = "python" if track == PYTHON else "glsl"
+    language = "python" if track == PYTHON_TRACK else "glsl"
     ai = "yes" if with_ai else "no" if with_ai is not None else "(yes or no: answer below)"
     score_lines = "".join(f"- {PICTURE_LINES[picture]}: {phrase}, on this device\n" for picture, phrase in scores)
     return (f"**{TRACK_TITLES[track]}**, from {started_from}\n"
@@ -560,12 +621,12 @@ def post_text(track: str, started_from: str, scores: list[tuple[str, str]], chec
 #    For an AI tutor: a message the visitor pastes into their AI assistant, which asks it to coach, not to solve
 # ======================================================================================================================
 YOUR_TURN_URL = "https://codeballads.studio/mandelbench/?view=your_turn"
-TRACK_THINGS = {PYTHON: "Mandelbrot code", GLSL: "Mandelbrot shader (its escape() function, in GLSL)"}
+TRACK_THINGS = {PYTHON_TRACK: "Mandelbrot code", GLSL_TRACK: "Mandelbrot shader (its escape() function, in GLSL)"}
 
 
 def tutor_message(track: str, code: str) -> str:
     """The message, with the editor's code (its note to AI assistants included)"""
-    language = "python" if track == PYTHON else "glsl"
+    language = "python" if track == PYTHON_TRACK else "glsl"
     return (f"I'm doing a learning exercise from {YOUR_TURN_URL}: make this {TRACK_THINGS[track]} faster, while it "
             "computes the same picture (the page checks it).\n"
             "Please coach me step by step: give hints and ask questions before giving code, explain each idea, and let "
@@ -576,18 +637,18 @@ def tutor_message(track: str, code: str) -> str:
 # ======================================================================================================================
 #    The scripts: the visitor's code, in a file to run on their own machine
 # ======================================================================================================================
-SCRIPTS = {PYTHON: "mandelbench_challenge.py", GLSL: "mandelbench_challenge_gpu.py"}
+SCRIPTS = {PYTHON_TRACK: "mandelbench_challenge.py", GLSL_TRACK: "mandelbench_challenge_gpu.py"}
 SCRIPT_START, SCRIPT_END = "# ---- Your code: from here", "# ---- Your code: to here"  # in each script, alone on lines
 
 
-def script_with_code(track: str, code: str, picture: str = "whole set") -> str:
+def script_with_code(track: str, code: str, picture: str = WHOLE_SET) -> str:
     """A track's script, the visitor's code between its marks, racing on a picture"""
     text = (HERE / SCRIPTS[track]).read_text(encoding="utf-8")
-    text = text.replace('PICTURE = "whole set"', f'PICTURE = "{picture}"', 1)
+    text = text.replace(f'PICTURE = "{WHOLE_SET}"', f'PICTURE = "{picture}"', 1)  # the script's own default
     code = without_ai_note(code)
     head, rest = text.split(SCRIPT_START + "\n", 1)
     _, tail = rest.split(SCRIPT_END + "\n", 1)
-    if track == GLSL:
+    if track == GLSL_TRACK:
         code = f'ESCAPE_FUNCTION = r"""{code.rstrip()}\n"""'
     return f"{head}{SCRIPT_START}\n{code.rstrip()}\n{SCRIPT_END}\n{tail}"
 

@@ -13,7 +13,8 @@ and timed against the official ones.
 Edit my_strategy(), between the marks "Your code" below. On the page (https://codeballads.studio/mandelbench/), "Your
 turn" then "Download as a script" puts your code there.
 
-It needs NumPy. show_picture() also needs Dear ImGui Bundle (pip install imgui-bundle): the script runs without it.
+It needs NumPy: pip install numpy. show_picture() also needs Dear ImGui Bundle (pip install imgui-bundle): the
+script runs without it.
 
 Measured on this machine. The page in a browser gives other times: compare within one place.
 """
@@ -23,14 +24,17 @@ from typing import Any, Callable, Iterator
 import numpy as np
 
 PICTURE = "whole set"  # the picture to race on: "whole set" (the benchmark's), or "mini-brot" (hard)
-# The views, as on the page: the picture, then 3 hidden ones (other places of the plane, smaller).
-# Each one: its center, its width in the plane, and its size in pixels
+# The views, as on the page: the picture, then 4 hidden ones (other places of the plane, smaller; the last one at the
+# seahorse valley's neck, where the pixels escape late). Each one: its center, its width in the plane, and its size in
+# pixels
 PICTURES = {"whole set": ((-0.6, 0.0), 3.4, (480, 320)), "mini-brot": ((-0.1565, 1.0355), 0.03, (480, 320))}
-HIDDEN_VIEWS = [((-0.5, 0.6), 1.2, (120, 80)), ((-1.3, 0.05), 0.4, (120, 80)), ((0.3, -0.5), 0.6, (120, 80))]
+HIDDEN_VIEWS = [((-0.5, 0.6), 1.2, (120, 80)), ((-1.3, 0.05), 0.4, (120, 80)), ((0.3, -0.5), 0.6, (120, 80)),
+                ((-0.75, 0.0025), 0.003, (120, 80))]
 VIEWS = [PICTURES[PICTURE], *HIDDEN_VIEWS]
 MAX_ITER = 256  # iterations per pixel, at most: the page's, for Python and NumPy
 ESCAPE_RADIUS = 16.0  # a pixel escapes when |z| > 16
 TOLERANCE = (0.001, 1)  # the same picture: at most 0.1% of the pixels differ, by 1 iteration at most
+Z_TOLERANCE = 0.01  # and on a pixel with the same count, |z| differs by this share at most
 RUNS = 3  # each version's time: the best of this many runs
 
 # The view being computed: my_strategy() reads WIDTH, HEIGHT and grid()
@@ -125,23 +129,30 @@ def compute(strategy: Callable[..., Any], view: Any) -> tuple[np.ndarray, np.nda
     return iterations, last_abs_z, time.perf_counter() - start
 
 
-def differing(yours: np.ndarray, official: np.ndarray) -> tuple[float, int]:
-    """The share of the pixels whose count differs, and how many differ by more than the tolerance allows"""
-    gap = np.abs(yours.astype(np.int64) - official)
-    return float((gap > 0).mean()), int(np.count_nonzero(gap > TOLERANCE[1]))
+def differing(yours: tuple[np.ndarray, np.ndarray], official: tuple[np.ndarray, np.ndarray]) -> tuple[float, int]:
+    """The share of the pixels that differ (by their count, or by |z| on the same count: the smooth colors come from
+    it), and how many differ by more than the tolerance allows"""
+    (counts, abs_z), (reference, reference_z) = yours, official
+    gap = np.abs(counts.astype(np.int64) - reference)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        z_differs = (gap == 0) & (counts < MAX_ITER) & ~(np.abs(abs_z / reference_z - 1) <= Z_TOLERANCE)
+    off_by_more = int(np.count_nonzero(gap > TOLERANCE[1])) + int(np.count_nonzero(z_differs))
+    return float(((gap > 0) | z_differs).mean()), off_by_more
 
 
 def check(strategy: Callable[..., Any]) -> bool:
     """Your version against the official NumPy, on every view. Prints each view's result."""
     passed = True
     for k, view in enumerate(VIEWS):
-        yours, _, _ = compute(strategy, view)
-        official, _, _ = compute(official_numpy, view)
-        share, off_by_more = differing(yours, official)
+        share, off_by_more = differing(compute(strategy, view)[:2], compute(official_numpy, view)[:2])
         same = share <= TOLERANCE[0] and off_by_more == 0
         passed = passed and same
         name = f"the {PICTURE}" if k == 0 else f"hidden view {k}"
-        verdict = "same picture" if same else f"NOT the same picture ({off_by_more} pixels off by more than 1)"
+        verdict = "same picture"
+        if off_by_more:
+            verdict = f"NOT the same picture ({off_by_more} pixels off by more than 1 iteration, or by their |z|)"
+        elif not same:
+            verdict = f"NOT the same picture (more than {100 * TOLERANCE[0]:g}% of pixels differ)"
         print(f"  {name:24} {100 * share:6.2f}% of pixels differ: {verdict}")
     return passed
 

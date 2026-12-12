@@ -15,8 +15,8 @@ session...). The page in a browser runs the same check with WebGL.
 Edit escape(), between the marks "Your code" below. On the page (https://codeballads.studio/mandelbench/), "Your turn",
 then "GLSL" and "Download as a script" puts your code there.
 
-It needs Dear ImGui Bundle and PyOpenGL: pip install imgui-bundle PyOpenGL. It opens a window for a few seconds (an
-OpenGL context needs one), then prints the check and the times.
+It needs NumPy, Dear ImGui Bundle and PyOpenGL: pip install numpy imgui-bundle PyOpenGL. It opens a window for a few
+seconds (an OpenGL context needs one), then prints the check and the times.
 
 Measured on this machine. The page in a browser gives other times: compare within one place.
 """
@@ -27,16 +27,19 @@ from typing import Any, Iterator
 import numpy as np
 
 PICTURE = "whole set"  # the picture to race on: "whole set" (the benchmark's), or "mini-brot" (hard)
-# The views, as on the page: the picture, then 3 hidden ones (other places of the plane, smaller).
-# Each one: its center, its width in the plane, and its size in pixels
+# The views, as on the page: the picture, then 4 hidden ones (other places of the plane, smaller; the last one at the
+# seahorse valley's neck, where the pixels escape late). Each one: its center, its width in the plane, and its size in
+# pixels
 PICTURES = {"whole set": ((-0.6, 0.0), 3.4, (480, 320)), "mini-brot": ((-0.1565, 1.0355), 0.03, (480, 320))}
-HIDDEN_VIEWS = [((-0.5, 0.6), 1.2, (120, 80)), ((-1.3, 0.05), 0.4, (120, 80)), ((0.3, -0.5), 0.6, (120, 80))]
+HIDDEN_VIEWS = [((-0.5, 0.6), 1.2, (120, 80)), ((-1.3, 0.05), 0.4, (120, 80)), ((0.3, -0.5), 0.6, (120, 80)),
+                ((-0.75, 0.0025), 0.003, (120, 80))]
 VIEWS = [PICTURES[PICTURE], *HIDDEN_VIEWS]
 MAX_ITER = 4096  # iterations per pixel, at most: the page's, for the GPU
 ESCAPE_RADIUS = 16.0  # a pixel escapes when |z| > 16
 # The same picture: at most 3% of the pixels differ. The GPU computes in float32: two versions of the same loop, rounded
-# differently by the compiler, differ on a few pixels near the set's edge
-TOLERANCE = 0.03
+# differently by the compiler, differ on a few pixels near the set's edge. And at most 0.1% are "in the set" in one
+# version and escape in the other: a version that stops early flips more
+TOLERANCE, FLIPS_TOLERANCE = 0.03, 0.001
 ROUNDS = 5  # each shader's time: the best of this many timings, the official one and yours in turn
 WARM_UP_SECONDS = 2.0  # before them, both compute for this long: an idle card is slow at first
 TIMING_SECONDS = 0.1  # one timing: the picture again and again for this long, then the time of one
@@ -141,12 +144,15 @@ void main() {
 }
 """
 
-# Or the pixel's count, in two bytes (red: its low byte, green: its high one), for the page to read back
+# Or the pixel's count, in two bytes (red: its low byte, green: its high one), and log2|z| (blue and alpha: its 16 bits,
+# from 0 to 16), for the page to read back: the smooth colors depend on z
 COUNTS_MAIN = """
 void main() {
     vec2 z;
     int n = clamp(escape(pixel_c(), u_max_iter, z), 0, 32767);
-    color = vec4(float(n & 255), float(n >> 8), 0.0, 255.0) / 255.0;
+    float log_z = clamp(log2(max(length(z), 1.0)) / 16.0, 0.0, 1.0) * 65535.0;
+    float high = floor(log_z / 256.0);
+    color = vec4(float(n & 255), float(n >> 8), floor(log_z - 256.0 * high), high) / 255.0;
 }
 """
 
@@ -235,8 +241,8 @@ class Gpu:
         GL.glUseProgram(0)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
 
-    def counts(self, counts_program: int, view: Any) -> np.ndarray:
-        """Each pixel's count on a view, read back: its first row the top"""
+    def read_back(self, counts_program: int, view: Any) -> tuple[np.ndarray, np.ndarray]:
+        """Each pixel's count on a view, and |z| then, read back: their first row the top"""
         GL = self.GL
         pixels_x, pixels_y = view[2]
         if view[2] not in self.framebuffers:
@@ -248,7 +254,8 @@ class Gpu:
         data = GL.glReadPixels(0, 0, pixels_x, pixels_y, GL.GL_RGBA, GL.GL_UNSIGNED_BYTE)
         GL.glBindFramebuffer(GL.GL_FRAMEBUFFER, 0)
         rgba = np.frombuffer(bytes(data), np.uint8).reshape(pixels_y, pixels_x, 4).astype(np.int32)
-        return rgba[:, :, 0] + 256 * rgba[:, :, 1]
+        log_z = (rgba[:, :, 2] + 256 * rgba[:, :, 3]) / 65535 * 16
+        return rgba[:, :, 0] + 256 * rgba[:, :, 1], np.exp2(log_z)
 
     def time_one(self, colors_program: int, pictures: list[int]) -> float:
         """The time of one picture: as many as last TIMING_SECONDS, by batches that grow while they are short"""
@@ -276,17 +283,22 @@ def steps(report: list[str]) -> Iterator[str]:
     except RuntimeError as error:
         report.append(f"Your shader did not compile (the line numbers are those of your escape()):\n{error}")
         return
-    report.append(f"The check, against the official shader (at most {100 * TOLERANCE:g}% of the pixels may differ):")
+    report.append(f"The check, against the official shader (at most {100 * TOLERANCE:g}% of the pixels may differ, "
+                  f"{100 * FLIPS_TOLERANCE:g}% between \"in the set\" and escaped):")
     passed, work = True, 0
     for k, view in enumerate(VIEWS):
         yield f"Checking view {k + 1} of {len(VIEWS)}"
-        reference = gpu.counts(official[1], view)
-        share = float((gpu.counts(yours[1], view) != reference).mean())
-        passed = passed and share <= TOLERANCE
+        (reference, _), (counts, abs_z) = gpu.read_back(official[1], view), gpu.read_back(yours[1], view)
+        # A pixel differs by its count, or by a |z| that is not the escape's (the smooth colors come from it)
+        z_differs = (counts < MAX_ITER) & ~((abs_z > 0.99 * ESCAPE_RADIUS) & (abs_z < ESCAPE_RADIUS ** 2 + 4))
+        share = float(((counts != reference) | z_differs).mean())
+        flips = float(((counts >= MAX_ITER) != (reference >= MAX_ITER)).mean())
+        same = share <= TOLERANCE and flips <= FLIPS_TOLERANCE
+        passed = passed and same
         work = work or int(reference.sum())  # the picture: its iterations
         name = f"the {PICTURE}" if k == 0 else f"hidden view {k}"
-        report.append(f"  {name:24} {100 * share:6.2f}% of pixels differ: "
-                      f"{'same picture' if share <= TOLERANCE else 'NOT the same picture'}")
+        report.append(f"  {name:24} {100 * share:6.2f}% of pixels differ, {100 * flips:5.2f}% flip: "
+                      f"{'same picture' if same else 'NOT the same picture'}")
     start = time.perf_counter()
     batches = {program: [1] for program in (official[0], yours[0])}  # each one's pictures per batch
     while time.perf_counter() - start < WARM_UP_SECONDS:
