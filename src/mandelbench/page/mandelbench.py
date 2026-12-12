@@ -1413,6 +1413,7 @@ def follow_browser_history() -> None:
             NAV.card_in_history = False
             close_short_note(from_history=True)
             close_your_turn_card(from_history=True)
+            close_full_screen(from_history=True)
             OPENING = None  # a card on its way to its strategy's page stops there
             return
         place, strategy = str(event.state or f"{BENCHMARK_PLACE} None").split()[:2]  # a card's entry: its place
@@ -4018,6 +4019,10 @@ ROW_STOPS = {bench_challenge.ERROR: "Did not run", bench_challenge.TOO_SLOW: "St
 PICTURE_NAMES = {bench_challenge.WHOLE_SET: "the whole set", bench_challenge.MINI_BROT: "the mini-brot"}
 TILE_LABELS = {bench_challenge.WHOLE_SET: "The whole set", bench_challenge.MINI_BROT: "A mini-brot"}
 TILE_EM = (3.6, 2.4)  # a picture's tile: its thumbnail, in em (a phone: two thirds)
+OUTPUT_LINES = 6  # the Output panel: the lines in view, in the code's font at OUTPUT_FONT of its size
+OUTPUT_FONT = 0.85
+RUN_EM, FULL_SCREEN_RUN_EM = 10, 5  # Run's width at least, in em: under the editor, and in the full screen's bar
+KEYBOARD_SETTLE_SECONDS = 0.3  # the full screen editor takes the keyboard's room once it stayed this long
 PENDING_ALPHA = 0.45  # an official row on the mini-brot, not timed yet: its picture, this faint
 OWN_WORDS = "Please write the explanation in your own words: we want to read you, not an AI."  # above Post's button
 # The verdict's marks
@@ -4080,6 +4085,15 @@ class YourTurn:
     tutor_message: str = ""  # the last one copied for an AI tutor
     tutor_copied_at: float = -1e9  # when
     tutor_shown: bool = False  # "See what it says": it shows under its button
+    output_open: bool = True  # the Output panel: unfolded
+    output_copied_at: float = -1e9  # when its copy button was last pressed
+    output_shown: Any = None  # the output it showed last, and whether its run had ended: a change scrolls to its end
+    full_screen: bool = False  # on a phone: the editor covers the page, with Run in its bar
+    # The full screen's room: the height that the phone's keyboard hides, once it stopped moving (the editor resizes
+    # once, after the keyboard opened), and the latest one with when it changed
+    keyboard_settled: float = 0.0
+    keyboard_latest: float = 0.0
+    keyboard_changed_at: float = 0.0
     # Per card: the height of what follows its scrolling text, at the last frame (the text takes the rest)
     footer_heights: dict[str, float] = field(default_factory=dict)
 
@@ -4110,6 +4124,7 @@ def start_your_turn() -> None:
         track.editor.set_language(imgui_color_text_edit.TextEditor.lookup_language(language))
         track.editor.set_palette(imgui_color_text_edit.TextEditor.get_dark_palette())
         track.editor.set_show_whitespaces_enabled(False)
+        track.editor.set_insert_spaces_on_tabs(True)  # the starting codes indent with spaces: a tab would mix them
         saved_start = bench_runs.load_pref(f"your_turn_start_{track.name}")
         if saved_start.isdigit() and int(saved_start) < len(track.starts):
             track.start = int(saved_start)
@@ -4759,12 +4774,21 @@ def verdict(track: Track, wide: bool, width: float) -> None:
         runs = f"Best of {outcome.runs} run{'s' if outcome.runs > 1 else ''}"
         compile_note = ", compile time excluded" if track.name == bench_challenge.GLSL_TRACK else ""
         if not wide:  # a phone: short, Post in the run bar
-            verdict_small(f"Same counts on all {len(bench_challenge.CHECK_VIEWS)} views. {runs}.")
+            verdict_small(f"Same counts on all {len(bench_challenge.CHECK_VIEWS)} views. {runs}.{prints_note(track)}")
             return
-        verdict_small(f"On this device. {check_sentence(track, outcome)} {runs}{compile_note}.")
+        verdict_small(f"On this device. {check_sentence(track, outcome)} {runs}{compile_note}.{prints_note(track)}")
         if accent_button("Post my result"):
             YOUR_TURN.with_ai = None
             open_your_turn_card("post")
+
+
+def prints_note(track: Track) -> str:
+    """After a verdict's time, when the code printed: the prints count in it"""
+    count = printed_lines(track)
+    if not count:
+        return ""
+    return (f" Your code printed {count_text(count)} lines at each pass: prints count in the time. Remove them for your "
+            "best time.")
 
 
 def best_line(track: Track) -> None:
@@ -4861,6 +4885,27 @@ def experimental_tag() -> None:
     imgui.pop_font()
 
 
+def is_touch_screen() -> bool:
+    return bool(imgui.get_io().config_flags & imgui.ConfigFlags_.is_touch_screen)
+
+
+def copy_button(track: Track, height: float) -> None:
+    """On a touch screen, where the editor has no menu to copy"""
+    if imgui.button(f"{icons_fontawesome_6.ICON_FA_COPY}##copy the code", ImVec2(height, height)):
+        copy_code(track)
+
+
+def copy_code(track: Track) -> None:
+    """The selection, or else the whole code, to the clipboard. Its note says which"""
+    if track.editor.any_cursor_has_selection():
+        track.editor.copy()
+        YOUR_TURN.note = "Copied the selection."
+    else:
+        imgui.set_clipboard_text(track.code())
+        YOUR_TURN.note = "Copied all the code."
+    YOUR_TURN.note_since = imgui.get_time()
+
+
 def editor_bar(track: Track, wide: bool) -> None:
     """Start from, Reset, Download as a script, and the code's size. On a phone, shorter: icons. Each part of the
     flow is a group: the flow measures an item's last widget"""
@@ -4895,10 +4940,18 @@ def editor_bar(track: Track, wide: bool) -> None:
         if track.name == bench_challenge.GLSL_TRACK:
             experimental_tag()
         imgui.end_group()
+        if is_touch_screen():
+            imgui_kit.flow_next()
+            copy_button(track, height)
         imgui_kit.flow_next()
         imgui.begin_group()
         code_size_stepper(height)
         imgui.end_group()
+        if not wide:
+            imgui_kit.flow_next()
+            if imgui.button(f"{icons_fontawesome_6.ICON_FA_UP_RIGHT_AND_DOWN_LEFT_FROM_CENTER}  Full screen",
+                            ImVec2(0, height)):
+                open_full_screen()
     if YOUR_TURN.note and imgui.get_time() - YOUR_TURN.note_since < NOTE_SECONDS:
         push_font_at(None, em_size(0.85))
         imgui.text_disabled(YOUR_TURN.note)
@@ -4916,22 +4969,27 @@ def code_editor(track: Track, height: float) -> None:
     follow_edits(track)
 
 
-def run_bar(track: Track, wide: bool) -> None:
-    """Run and check (its progress while it runs), and where the code is kept. On a phone, Post beside it"""
-    height = thumb_height()
+def run_label(track: Track, short: bool = False) -> str:
+    """Run's label: "Run and check" ("Run" when short), or its progress while it runs"""
+    run = track.run
+    if run is None or run.outcome.done:
+        return f"{icons_fontawesome_6.ICON_FA_PLAY}  {'Run' if short else 'Run and check'}"
+    if track.official_runs:
+        total = len(track.starts) + 1  # the official versions, then the visitor's
+        return f"Timing the official rows: {total - len(track.official_runs)} / {total}"
+    return f"Running: {run.progress:.0%}"
+
+
+def run_width(label: str, min_em: float) -> float:
+    return max(em_size(min_em), imgui.calc_text_size(label).x + 2 * imgui.get_style().frame_padding.x)
+
+
+def run_button(track: Track, label: str, width: float) -> None:
+    """Run (disabled while it runs, or while the page waits), with a bar of its progress at its bottom"""
     run = track.run
     running = run is not None and not run.outcome.done
-    waits_for = can_run()
-    imgui.begin_disabled(bool(waits_for) or running)
-    label = f"{icons_fontawesome_6.ICON_FA_PLAY}  Run and check"
-    if running:
-        assert run is not None
-        label = f"Running: {run.progress:.0%}"
-        if track.official_runs:
-            total = len(track.starts) + 1  # the official versions, then the visitor's
-            label = f"Timing the official rows: {total - len(track.official_runs)} / {total}"
-    button_width = max(em_size(10), imgui.calc_text_size(label).x + 2 * imgui.get_style().frame_padding.x)
-    if accent_button(f"{label}###run", ImVec2(button_width, height)):
+    imgui.begin_disabled(bool(can_run()) or running)
+    if accent_button(f"{label}###run", ImVec2(width, thumb_height())):
         run_track(track)
     if running:
         assert run is not None
@@ -4941,20 +4999,106 @@ def run_bar(track: Track, wide: bool) -> None:
             ImVec2(top_left.x + run.progress * (bottom_right.x - top_left.x), bottom_right.y),
             imgui.get_color_u32(ImVec4(1, 1, 1, 0.7)))
     imgui.end_disabled()
-    imgui.same_line()
-    imgui.align_text_to_frame_padding()
-    push_font_at(None, em_size(0.85))
-    if waits_for:
-        dimmed_text(waits_for)
-    elif not wide and run is not None and run.outcome.verified and track.ran_picture == track.race_picture:
+
+
+def run_bar(track: Track, wide: bool) -> None:
+    """Run and check (its progress while it runs), and where the code is kept. On a phone, Post beside it"""
+    height = thumb_height()
+    run = track.run
+    waits_for = can_run()
+    label = run_label(track)
+    run_button(track, label, run_width(label, RUN_EM))
+    can_post = not wide and run is not None and run.outcome.verified and track.ran_picture == track.race_picture
+    note = waits_for or (("Saved in this browser" if IN_BROWSER else "Saved in the app's settings") if wide else "")
+    if note:
+        imgui.same_line()
+        imgui.align_text_to_frame_padding()
+        push_font_at(None, em_size(0.85))
+        dimmed_text(note)
         imgui.pop_font()
+    elif can_post:
+        imgui.same_line()
         if imgui.button("Post", ImVec2(0, height)):
             YOUR_TURN.with_ai = None
             open_your_turn_card("post")
-        push_font_at(None, em_size(0.85))
-    elif wide:
-        dimmed_text("Saved in this browser" if IN_BROWSER else "Saved in the app's settings")
+
+
+def printed_lines(track: Track) -> int:
+    """How many lines the visitor's Python printed in the first check of its last run (0: none, or the GLSL track)"""
+    run = track.run
+    return run.output.printed() if isinstance(run, bench_challenge.PythonRun) else 0
+
+
+def output_panel_height(track: Track, folded: bool) -> float:
+    """The room that output_panel() takes"""
+    if not printed_lines(track):
+        return 0.0
+    header = imgui.get_frame_height() + imgui.get_style().item_spacing.y
+    if folded or not YOUR_TURN.output_open:
+        return header
+    return header + output_body_height(track) + imgui.get_style().item_spacing.y
+
+
+def output_body_height(track: Track) -> float:
+    """OUTPUT_LINES whole lines of the output, and its horizontal scroll bar when a line is wider than the panel"""
+    run = track.run
+    assert isinstance(run, bench_challenge.PythonRun)
+    code_font = rich_md.get_code_font()
+    imgui.push_font(code_font.font, code_font.size * OUTPUT_FONT)
+    line_height, text_width = imgui.get_font_size(), imgui.calc_text_size(run.output.text()).x  # lines with no gap
     imgui.pop_font()
+    style = imgui.get_style()
+    too_wide = text_width > imgui.get_content_region_avail().x - 2 * style.window_padding.x - style.scrollbar_size
+    return OUTPUT_LINES * line_height + (style.scrollbar_size if too_wide else 0.0)
+
+
+def output_panel(track: Track, folded: bool = False) -> None:
+    """What the visitor's print() wrote in the first check of the last run, under Run: its fold, how many lines, a copy
+    button, then the lines (their own scroll). After a run, the last lines in view, and the panel's bottom in the page's
+    view. Nothing when nothing printed.
+    folded: closed whatever the visitor chose (the full screen, while the keyboard shows)."""
+    count = printed_lines(track)
+    if not count:
+        return
+    run = track.run
+    assert isinstance(run, bench_challenge.PythonRun)
+    is_open = YOUR_TURN.output_open and not folded
+    arrow = icons_fontawesome_6.ICON_FA_CHEVRON_DOWN if is_open else icons_fontawesome_6.ICON_FA_CHEVRON_RIGHT
+    shown = min(count, bench_challenge.OUTPUT_MAX_LINES)
+    lines = f"{count_text(count)} lines" if shown == count else f"{shown} of {count_text(count)} lines"
+    imgui.push_style_color(imgui.Col_.button, ImVec4(0, 0, 0, 0))
+    if imgui.button(f"{arrow}  Output · {lines}, the first check###output", ImVec2(0, imgui.get_frame_height())):
+        YOUR_TURN.output_open = not YOUR_TURN.output_open
+    imgui.pop_style_color()
+    imgui.same_line()
+    if imgui.small_button(f"{icons_fontawesome_6.ICON_FA_COPY}##copy the output"):
+        imgui.set_clipboard_text(run.output.text())
+        YOUR_TURN.output_copied_at = imgui.get_time()
+    imgui.set_item_tooltip("Copy the output")
+    if imgui.get_time() - YOUR_TURN.output_copied_at < NOTE_SECONDS:
+        imgui.same_line()
+        imgui.text_disabled("Copied")
+    if not is_open:
+        return
+    code_font = rich_md.get_code_font()
+    imgui.push_style_color(imgui.Col_.child_bg, imgui.get_style_color_vec4(imgui.Col_.frame_bg))
+    # No padding above and below: the lines scroll into it, and a half line would show there
+    imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(imgui.get_style().window_padding.x, 0))
+    imgui.begin_child("output", ImVec2(0, output_body_height(track)), imgui.ChildFlags_.always_use_window_padding,
+                      imgui.WindowFlags_.horizontal_scrollbar)
+    imgui.pop_style_var()
+    imgui.pop_style_color()
+    imgui.push_font(code_font.font, code_font.size * OUTPUT_FONT)
+    imgui.text_unformatted(run.output.text())
+    imgui.pop_font()
+    shown = (run.output, run.outcome.done)
+    scrolls_to_the_end = shown != YOUR_TURN.output_shown  # a new output, or its run just ended
+    if scrolls_to_the_end:
+        YOUR_TURN.output_shown = shown
+        imgui.set_scroll_y(1e9)  # its end: clamped at the next frame, once the panel knows its height and scroll bar
+    imgui.end_child()
+    if scrolls_to_the_end:
+        imgui.set_scroll_here_y(1.0)  # the page too, on a phone: the panel's bottom in view, not cut
 
 
 # ---- The view
@@ -4994,8 +5138,10 @@ def your_turn(wide: bool) -> None:
         imgui.begin_child("your editor", ImVec2(editor_width, room.y))
         editor_bar(track, wide)
         style = imgui.get_style()
-        code_editor(track, imgui.get_content_region_avail().y - thumb_height() - style.item_spacing.y)
+        code_editor(track, imgui.get_content_region_avail().y - thumb_height() - style.item_spacing.y
+                    - output_panel_height(track, folded=False))
         run_bar(track, wide)
+        output_panel(track)
         imgui.end_child()
         imgui.same_line(0, em_size(1))
         with scrolling_area_keeping_its_width("your results", ImVec2(0, room.y)):
@@ -5024,10 +5170,124 @@ def your_turn(wide: bool) -> None:
             rest = place_height - imgui.get_cursor_pos_y() - thumb_height() - 2 * imgui.get_style().item_spacing.y
             code_editor(track, max(rest, EDITOR_LINES_ON_PHONE * lines_height))
             run_bar(track, wide)
+            output_panel(track)
             imgui.spacing()
             best_line(track)
             reading_links(track)
     your_turn_card(wide)
+
+
+# ---- On a phone, the editor in full screen
+def open_full_screen() -> None:
+    """The editor covers the page: an entry in the history, which Back pops to close it. No focus moves: the keyboard
+    opens at a tap into the code, once the layout is still."""
+    YOUR_TURN.full_screen = True
+    NAV.card_opened()
+
+
+def close_full_screen(from_history: bool = False) -> None:
+    """Back to the page, scrolled where it was: the rows and the verdict show the last run"""
+    if YOUR_TURN.full_screen and not from_history:
+        NAV.card_closed()
+    YOUR_TURN.full_screen = False
+
+
+def keyboard_height() -> float:
+    """The height that the phone's keyboard hides at the screen's bottom, once it stopped moving: the editor resizes
+    after the keyboard opened, not while it opens"""
+    if not hasattr(imgui_touch, "get_keyboard_insets"):  # an older imgui_bundle
+        return 0.0
+    latest, now = imgui_touch.get_keyboard_insets().bottom, imgui.get_time()
+    if latest != YOUR_TURN.keyboard_latest:
+        YOUR_TURN.keyboard_latest, YOUR_TURN.keyboard_changed_at = latest, now
+    if latest != YOUR_TURN.keyboard_settled:
+        if now - YOUR_TURN.keyboard_changed_at >= KEYBOARD_SETTLE_SECONDS:
+            YOUR_TURN.keyboard_settled = latest
+        hello_imgui.request_refresh()  # a frame comes when it settles, even on an idle page
+    return YOUR_TURN.keyboard_settled
+
+
+def full_screen_verdict(track: Track) -> tuple[str, str, str]:
+    """The last run's verdict, in one line: its mark, its color's kind, its text. For a few seconds after a copy, its
+    note instead"""
+    if YOUR_TURN.note and imgui.get_time() - YOUR_TURN.note_since < NOTE_SECONDS:
+        return PASSED_MARK, "ok", YOUR_TURN.note
+    run = track.run
+    on = PICTURE_NAMES[track.race_picture]
+    if run is None or track.ran_picture != track.race_picture:
+        return "", "", f"Not run yet on {on}."
+    outcome = run.outcome
+    if not outcome.done:
+        return "", "", "Running..."
+    failure, score = outcome.failure, track_score(track)
+    if failure is not None:
+        is_error = failure.kind == bench_challenge.ERROR
+        at_line = f", line {failure.line}" if failure.line else ""
+        return (FAILED_MARK, "bad", f"{failure.title}{at_line}") if is_error else (STOP_MARK, "warn", failure.title)
+    if outcome.failed_check is not None:
+        return FAILED_MARK, "bad", "Not the same picture: the rows show the differences"
+    if score is None:
+        return "", "", ""
+    # The picture is in the bar above: the line keeps to the score, in one line on a phone
+    return PASSED_MARK, "ok", score_phrase(score, AGAINST_NAMES[STRATEGIES[track.ran_from].section])
+
+
+def full_screen_editor(height: float) -> None:
+    """The editor over the whole page: a bar with ✕, the track and its picture, and Run; the last verdict in one line,
+    whose tap returns to the page; the code; the output, folded while the keyboard shows. Only the code scrolls."""
+    track = YOUR_TURN.track()
+    style = imgui.get_style()
+    keyboard_bottom = keyboard_height()
+    keyboard_shows = keyboard_bottom > 0
+    imgui.begin_child("full screen editor", ImVec2(0, height), imgui.ChildFlags_.none,
+                      imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse)
+    bar_top, bar_height = imgui.get_cursor_screen_pos().y, thumb_height()
+    run_x_max = imgui.get_cursor_screen_pos().x + imgui.get_content_region_avail().x  # Run's right edge
+    if imgui.button(f"{icons_fontawesome_6.ICON_FA_XMARK}##close the full screen", ImVec2(bar_height, bar_height)):
+        close_full_screen()
+    label = run_label(track, short=True)  # the room goes to the track and its picture
+    width = run_width(label, FULL_SCREEN_RUN_EM)
+    title_x = imgui.get_item_rect_max().x + style.item_spacing.x
+    run_x = run_x_max - width
+    copy_x = run_x - style.item_spacing.x - bar_height if is_touch_screen() else run_x  # Copy, left of Run
+    title = f"{'Python' if track.name == bench_challenge.PYTHON_TRACK else 'GLSL'} · {PICTURE_NAMES[track.race_picture]}"
+    imgui.set_cursor_screen_pos(ImVec2(title_x, bar_top + (bar_height - imgui.get_text_line_height()) / 2))
+    imgui.push_clip_rect(ImVec2(title_x, bar_top), ImVec2(copy_x - style.item_spacing.x, bar_top + bar_height), True)
+    imgui.text(title)
+    imgui.pop_clip_rect()
+    if copy_x < run_x:
+        imgui.set_cursor_screen_pos(ImVec2(copy_x, bar_top))
+        copy_button(track, bar_height)
+    imgui.set_cursor_screen_pos(ImVec2(run_x, bar_top))
+    run_button(track, label, width)
+    verdict_line(track)
+    output_height = output_panel_height(track, folded=keyboard_shows)
+    visible_bottom = imgui.get_io().display_size.y - keyboard_bottom
+    code_editor(track, max(visible_bottom - imgui.get_cursor_screen_pos().y - output_height - style.window_padding.y,
+                           EDITOR_LINES_ON_PHONE * imgui.get_text_line_height_with_spacing()))
+    output_panel(track, folded=keyboard_shows)
+    imgui.end_child()
+
+
+def verdict_line(track: Track) -> None:
+    """The verdict in one line, cut at the window's edge: a tap on it returns to the page, where the rows show"""
+    mark, kind, text = full_screen_verdict(track)
+    top_left = imgui.get_cursor_screen_pos()
+    line_height = imgui.get_frame_height()
+    if imgui.invisible_button("##the verdict", ImVec2(imgui.get_content_region_avail().x, line_height)):
+        close_full_screen()
+    bottom_right, draw_list = imgui.get_item_rect_max(), imgui.get_window_draw_list()
+    if imgui.is_item_hovered():
+        draw_list.add_rect_filled(top_left, bottom_right, imgui.get_color_u32(imgui.Col_.frame_bg))
+    text_y = top_left.y + (line_height - imgui.get_text_line_height()) / 2
+    x = top_left.x + imgui.get_style().frame_padding.x
+    draw_list.push_clip_rect(top_left, bottom_right, True)
+    if mark:
+        draw_list.add_text(ImVec2(x, text_y), imgui.get_color_u32(hex_color(VERDICT_COLORS[kind])), mark)
+        x += imgui.calc_text_size(mark).x + imgui.get_style().item_spacing.x
+    color = imgui.get_style_color_vec4(imgui.Col_.text if mark else imgui.Col_.text_disabled)
+    draw_list.add_text(ImVec2(x, text_y), imgui.get_color_u32(color), text)
+    draw_list.pop_clip_rect()
 
 
 # ---- The cards over the place: the intro, Post my result, the differences, a confirm
@@ -5361,20 +5621,25 @@ def gui() -> None:
     # it keeps no room for a scrollbar of its own
     scrolls_inside = NAV.strategy is not None or NAV.place in (ABOUT_PLACE, CODE_PLACE, YOUR_TURN_PLACE)
     area = imgui_ctx.begin_child if scrolls_inside else scrolling_area_keeping_its_width
-    with area(f"place {NAV.place}", ImVec2(0, height)):
-        place_box = (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size())
-        fading = OPENING is not None and NAV.strategy == OPENING.strategy
-        if fading:
-            assert OPENING is not None
-            imgui.push_style_var(imgui.StyleVar_.alpha, OPENING.shown())
-            hello_imgui.request_refresh()
-        place_content(wide)
-        if fading:
-            imgui.pop_style_var()
-        elif OPENING is not None:
-            growing_row(OPENING)
-    if not wide:
-        nav_bar(page)
+    if YOUR_TURN.full_screen and (wide or NAV.place != YOUR_TURN_PLACE):
+        close_full_screen()  # a wide window: the editor has its column
+    if YOUR_TURN.full_screen:  # on a phone: the editor covers the place and the bar of places, which keep their scroll
+        full_screen_editor(imgui.get_content_region_avail().y)
+    else:
+        with area(f"place {NAV.place}", ImVec2(0, height)):
+            place_box = (imgui.get_window_pos(), imgui.get_window_pos() + imgui.get_window_size())
+            fading = OPENING is not None and NAV.strategy == OPENING.strategy
+            if fading:
+                assert OPENING is not None
+                imgui.push_style_var(imgui.StyleVar_.alpha, OPENING.shown())
+                hello_imgui.request_refresh()
+            place_content(wide)
+            if fading:
+                imgui.pop_style_var()
+            elif OPENING is not None:
+                growing_row(OPENING)
+        if not wide:
+            nav_bar(page)
     NAV.just_opened = False
     idling = hello_imgui.get_runner_params().fps_idling
     if not idling.is_idling:  # an idling page draws few frames, and a processor at rest draws them slower
