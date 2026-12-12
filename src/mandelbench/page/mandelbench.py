@@ -4006,6 +4006,7 @@ CARD_FADE_PX = 36.0  # the fade at the bottom of a card's text, while more is be
 SAVE_AFTER_SECONDS = 1.0  # the code is saved this long after the typing stops
 NOTE_SECONDS = 4.0  # a short note ("Saved to Downloads/...") shows this long
 INTRO_SEEN_PREF = "your_turn_intro_seen"
+OWN_WORDS = "Please write the explanation in your own words: we want to read you, not an AI."  # above Post's button
 # The verdict's marks
 PASSED_MARK, FAILED_MARK, STOP_MARK = (icons_fontawesome_6.ICON_FA_CHECK, icons_fontawesome_6.ICON_FA_XMARK,
                                        icons_fontawesome_6.ICON_FA_SQUARE)
@@ -4053,6 +4054,8 @@ class YourTurn:
     glsl_picture: tuple[Any, Any] | None = None  # the visitor's shader's picture: its ImGui id, and its framebuffer
     started: bool = False
     phone_code_size_set: bool = False  # on a phone, the code starts at PHONE_CODE_SIZE, once
+    # Per card: the height of what follows its scrolling text, at the last frame (the text takes the rest)
+    footer_heights: dict[str, float] = field(default_factory=dict)
 
     def track(self) -> Track:
         return self.tracks[self.shown]
@@ -4064,7 +4067,7 @@ YOUR_TURN = YourTurn()
 def official_source(i: int) -> str:
     """A strategy's code, as the visitor starts from it: its function as my_strategy(), or the shader's escape()"""
     if STRATEGIES[i].on_gpu:
-        return str(ESCAPE_FUNCTION)
+        return str(bench_challenge.glsl_starting_code(ESCAPE_FUNCTION))
     return str(bench_challenge.starting_code(inspect.getsource(STRATEGIES[i].compute)))
 
 
@@ -4838,8 +4841,7 @@ def post_card_content(track: Track) -> tuple[str, str, bool]:
 def post_card(track: Track, wide: bool) -> None:
     """Post my result: the post's preview, "Written with AI" (no default: the visitor says which), then Copy and open"""
     text, title_text, can_post = post_card_content(track)
-    style = imgui.get_style()
-    footer = 2 * thumb_height() + 4 * style.item_spacing.y + imgui.get_text_line_height_with_spacing()
+    footer = YOUR_TURN.footer_heights.get("post", 2 * thumb_height() + 3 * imgui.get_text_line_height_with_spacing())
     code_font = rich_md.get_code_font()
 
     def preview() -> None:
@@ -4847,19 +4849,28 @@ def post_card(track: Track, wide: bool) -> None:
         imgui.text_wrapped(text)
         imgui.pop_font()
     card_body(max(em_size(6), imgui.get_content_region_avail().y - footer), preview)
-    imgui.align_text_to_frame_padding()
-    imgui.text("Written with AI:")
-    for answer, label in ((True, "Yes"), (False, "No")):
-        imgui.same_line()
-        if imgui.radio_button(label, YOUR_TURN.with_ai is answer):
-            YOUR_TURN.with_ai = answer
-    imgui.same_line()
-    imgui.text_disabled("both welcome")
+    footer_top = imgui.get_cursor_pos_y()
+    with imgui_kit.flow("written with AI"):
+        imgui_kit.flow_next()
+        imgui.begin_group()
+        imgui.align_text_to_frame_padding()
+        imgui.text("Written with AI:")
+        for answer, label in ((True, "Yes"), (False, "No")):
+            imgui.same_line()
+            if imgui.radio_button(label, YOUR_TURN.with_ai is answer):
+                YOUR_TURN.with_ai = answer
+        imgui.end_group()
+        imgui_kit.flow_next()
+        imgui.align_text_to_frame_padding()
+        imgui.text_disabled("both welcome")
     url, fits = bench_challenge.post_url(track.name, title_text, text)
     if IN_BROWSER and on_phone() and "/mandelbench" in str(js_location().pathname):
         # Through the page's go.html, which redirects there: a tap on GitHub's own address would open GitHub's app
         # (iOS), which drops a new discussion's text
         url = f"{js_location().origin}/mandelbench/go.html?to={urllib.parse.quote(url, safe='')}"
+    imgui.push_text_wrap_pos(0.0)
+    imgui.text_wrapped(OWN_WORDS)
+    imgui.pop_text_wrap_pos()
     imgui.begin_disabled(not can_post)
     clicked = accent_button(f"Copy and open the discussion  {icons_fontawesome_6.ICON_FA_ARROW_UP_RIGHT_FROM_SQUARE}",
                             ImVec2(0, thumb_height()))
@@ -4878,6 +4889,7 @@ def post_card(track: Track, wide: bool) -> None:
         "It opens GitHub: paste your text there"
     dimmed_text(f"{note} (and in your clipboard). Nothing is sent by this page.")
     imgui.pop_font()
+    YOUR_TURN.footer_heights["post"] = imgui.get_cursor_pos_y() - footer_top
 
 
 def differences_card(track: Track) -> None:
@@ -4949,13 +4961,16 @@ def your_turn_card(wide: bool) -> None:
     imgui.push_style_color(imgui.Col_.child_bg, imgui.get_style_color_vec4(imgui.Col_.popup_bg))
     imgui.push_style_var(imgui.StyleVar_.child_rounding, em_size(0.6))
     imgui.push_style_var(imgui.StyleVar_.window_padding, ImVec2(em_size(1.0), em_size(0.8)))
-    imgui.begin_child("card", size, imgui.ChildFlags_.borders | imgui.ChildFlags_.always_use_window_padding)
+    # The card itself never scrolls: its text does, between its title and its buttons
+    imgui.begin_child("card", size, imgui.ChildFlags_.borders | imgui.ChildFlags_.always_use_window_padding,
+                      imgui.WindowFlags_.no_scrollbar | imgui.WindowFlags_.no_scroll_with_mouse)
     titles = {"intro": YOUR_TURN_TITLE, "post": "Post my result", "differences": "The differences, in red",
               "confirm": "Replace your code?"}
     card_header(titles[card])
     if card == "intro":
-        footer = thumb_height() + 2 * imgui.get_style().item_spacing.y
+        footer = YOUR_TURN.footer_heights.get("intro", thumb_height() + 2 * imgui.get_style().item_spacing.y)
         card_body(imgui.get_content_region_avail().y - footer, intro_text)
+        footer_top = imgui.get_cursor_pos_y()
         imgui.separator()
         button_top = imgui.get_cursor_pos_y()
         if accent_button("Let's go", ImVec2(0, thumb_height())):
@@ -4965,6 +4980,7 @@ def your_turn_card(wide: bool) -> None:
         imgui.set_cursor_pos_y(button_top + (thumb_height() - imgui.get_text_line_height()) / 2)
         imgui.text_disabled("Reopen it with More info.")
         imgui.pop_font()
+        YOUR_TURN.footer_heights["intro"] = max(imgui.get_cursor_pos_y(), button_top + thumb_height()) - footer_top
     elif card == "post":
         post_card(track, wide)
     elif card == "differences":
