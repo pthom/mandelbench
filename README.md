@@ -1,6 +1,6 @@
 # mandelbench
 
-How fast can Python and your computer be?
+How fast can Python and your computer be? Climb the ladder from plain Python to the GPU, then try to make it even faster.
 
 mandelbench speeds up one hot loop, from plain Python to the GPU. Each strategy draws the same Mandelbrot set, and is timed:
 
@@ -40,6 +40,18 @@ Free-threaded Python (3.15t) is not supported yet.
 
 At the end of the benchmark, "Send my run" adds your results to a shared list, where you can compare machines. Nothing is sent without that click.
 
+## Your turn
+
+"Your turn" asks: can you make it faster? Edit the code in the app, run it: your version is checked against the official one, and timed beside it. Three tracks:
+
+- Python, plain or NumPy
+- GLSL, the GPU's shader
+- C++, on all the cores. On the desktop, it compiles with your machine's own compiler: `c++` (clang or gcc), or Visual Studio on Windows.
+
+"Post my result" opens a discussion in [this repository](https://github.com/pthom/mandelbench/discussions), where you can compare your versions with others'.
+
+The same challenges come as standalone files in `challenge/`, to run and profile on your machine: `mandelbench_challenge.py` (Python), `mandelbench_challenge_gpu.py` (the shader), `mandelbench_challenge.cpp` (C++). Their first lines say how to run them.
+
 ## Hack it
 
 ```
@@ -57,14 +69,17 @@ The code, in `src/mandelbench/page/`:
 - `bench_shader.py`: the GPU strategy's shader.
 - `bench_opengl.py`: runs the shader with OpenGL.
 - `bench_runs.py`: the shared runs: sending yours, listing the others.
+- `bench_challenge.py`, `bench_challenge_cpp.py`: Your turn: runs your version, checks its picture, and times it.
 
-The browser's own files are there too: `bench_loop.js` (the JavaScript strategy), `bench_web_workers.py` and `bench_worker.js` (Threads, as Web Workers), `bench_webgl.py` (the shader with WebGL), `build_wasm.sh` (the C++ to WebAssembly).
+The browser's own files are there too: `bench_loop.js` (the JavaScript strategy), `bench_web_workers.py` and `bench_worker.js` (Threads, as Web Workers), `bench_webgl.py` (the shader with WebGL), `build_wasm.sh` (the C++ to WebAssembly), `bench_cpp_web.py`, `bench_cpp_compiler.js` and `bench_cpp_worker.js` (Your turn's C++, compiled by clang in the browser).
 
 `src/mandelbench/app.py` only runs the page.
 
 ## In a browser
 
-The same program runs in a browser, on [Pyodide](https://pyodide.org). You can [edit and run it in the playground](https://imgui-bundle.pages.dev/playground/?demo=mandelbench).
+The same program runs in a browser, on [Pyodide](https://pyodide.org): [codeballads.studio/mandelbench](https://codeballads.studio/mandelbench/). You can also [edit and run it in the playground](https://imgui-bundle.pages.dev/playground/?demo=mandelbench).
+
+What did the first runs reveal? [Read the article](https://codeballads.studio/how-fast-can-python-and-your-computer-be/).
 
 ## Where it comes from
 

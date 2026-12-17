@@ -7,8 +7,8 @@
 The page is written in the bundle, where the playground runs it in a browser: never edit the copy. The commit it came
 from goes to page/SYNCED_FROM.
 
-The two scripts of the page's "Your turn" also go to challenge/, at the repository's root: a visitor clones and runs
-them there.
+The challenge files of the page's "Your turn" (Python, GPU, C++) also go to challenge/, at the repository's root: a
+visitor clones and runs them there.
 """
 import io
 import shutil
@@ -22,7 +22,8 @@ PAGE = HERE / "src" / "mandelbench" / "page"
 PAGE_IN_BUNDLE = "bindings/imgui_bundle/demos_python/playground/examples/explorables/mandelbench"
 BROWSER_ONLY = {"manifest.json", "bench_kernel.wasm", "bench_kernel_standalone.wasm"}  # the playground's own files
 CHALLENGE = HERE / "challenge"
-CHALLENGE_SCRIPTS = ["mandelbench_challenge.py", "mandelbench_challenge_gpu.py"]  # also in challenge/
+# Also copied to challenge/
+CHALLENGE_SCRIPTS = ["mandelbench_challenge.py", "mandelbench_challenge_gpu.py", "mandelbench_challenge.cpp"]
 
 
 def git(bundle: Path, *args: str) -> bytes:

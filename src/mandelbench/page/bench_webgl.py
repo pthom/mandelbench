@@ -6,13 +6,14 @@ Its twin on the desktop: bench_opengl.py.
 
 "Your turn" compiles a visitor's escape() beside the official one: it times it the same way, and reads its counts back.
 """
+import math
 import time
 from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 from imgui_bundle import webgl
-from js import Uint8Array, document  # type: ignore
+from js import Function, Uint8Array, document, performance  # type: ignore
 
 from bench_shader import ESCAPE_FUNCTION, VERTEX_SHADER, WEBGL_HEADER, fragment_shader
 
@@ -20,6 +21,21 @@ from bench_shader import ESCAPE_FUNCTION, VERTEX_SHADER, WEBGL_HEADER, fragment_
 TILES = 8  # the timing draws up to TILES x TILES pictures side by side, into one large texture, then waits once
 BATCH_SECONDS = 0.02  # and as many of them as last this long, where the texture has room: the wait is small beside
 TIMING_MAX_BATCHES = 32  # and this many batches at most, whatever the clock says (a fast card needs about 16)
+FENCE_MAX_PICTURES = 64 * 64  # a batch with a fence: this many pictures at most (64 draw calls of 64)
+FENCE_MAX_BATCHES = 64  # the timed batches, sent at once: this many at most, whatever the calibration says
+
+# Watches a fence between the browser's tasks (WebGL updates a fence's status only there), and notes when it signals,
+# in performance.now()'s milliseconds: {at: -1, failed: false} until then
+WATCH_FENCE = Function.new("gl", "sync", """
+    const record = {at: -1, failed: false};
+    const poll = () => {
+        const status = gl.clientWaitSync(sync, 0, 0);
+        if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) record.at = performance.now();
+        else if (status === gl.WAIT_FAILED || gl.isContextLost()) record.failed = true;
+        else setTimeout(poll, 0);
+    };
+    setTimeout(poll, 0);
+    return record;""")
 
 
 @dataclass
@@ -131,9 +147,11 @@ class GpuPicture:
                            max_iter, (shaders or self.official).colors)
 
     def draw_pictures(self, framebuffer: Any, tiles: int, pictures: int, left: float, top: float,
-                      pixel_size: float, max_iter: int, program: Any, size: tuple[int, int] | None = None) -> None:
+                      pixel_size: float, max_iter: int, program: Any, size: tuple[int, int] | None = None,
+                      wait: bool = True) -> None:
         """Computes the same picture `pictures` times, side by side in the framebuffer's texture (`tiles` per row),
-        then waits once until the GPU is done. A picture's size: the benchmark's, unless given."""
+        then waits once until the GPU is done (unless wait is False: a fence waits). A picture's size: the
+        benchmark's, unless given."""
         gl = self.gl
         width, height = size or (self.width, self.height)
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer)
@@ -151,7 +169,8 @@ class GpuPicture:
         gl.bindVertexArray(self.vertex_array)
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, pictures)  # a rectangle per picture: one call for them all
         # WebGL only queues the drawings. Reading a pixel back waits for them: the time then counts the computation
-        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, self.pixel)
+        if wait:
+            gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, self.pixel)
         gl.bindVertexArray(None)
         gl.useProgram(None)
         gl.bindFramebuffer(gl.FRAMEBUFFER, None)
@@ -181,6 +200,14 @@ class GpuPicture:
             self.seconds = seconds
         return seconds
 
+    def start_timing(self, left: float, top: float, pixel_size: float, max_iter: int, min_seconds: float,
+                     shaders: Shaders | None = None, framebuffer: Any = None) -> "FencedTiming":
+        """Starts timing the picture, as draw_timed() does, but waits with fences: on some GPUs (a Mali, in Brave),
+        reading one pixel back does not wait for the whole batch. Call advance() at each frame until it is done."""
+        shaders = shaders or self.official
+        self.draw(left, top, pixel_size, max_iter, shaders, framebuffer)  # the picture that the row shows
+        return FencedTiming(self, shaders, (left, top, pixel_size, max_iter), min_seconds)
+
     def read_back(self, shaders: Shaders, left: float, top: float, pixel_size: float, max_iter: int, width: int,
                   height: int) -> tuple[np.ndarray, np.ndarray]:
         """Each pixel's count, as escape() gives it, and |z| then, for a picture of this size: two arrays, their first
@@ -197,3 +224,70 @@ class GpuPicture:
         rgba = np.frombuffer(data.to_py(), np.uint8).reshape(height, width, 4).astype(np.int32)
         log_z = (rgba[:, :, 2] + 256 * rgba[:, :, 3]) / 65535 * 16
         return rgba[:, :, 0] + 256 * rgba[:, :, 1], np.exp2(log_z).astype(np.float32)
+
+
+
+class FencedTiming:
+    """The time of one picture, with fences, in three steps, a step per frame at most:
+    - the GPU empties its queue (a fence after the work already sent);
+    - one batch, timed from its sending to its fence, finds how many pictures last BATCH_SECONDS (it doubles until then);
+    - the batches for min_seconds go at once, the GPU computes them with no pause, and the time runs from their sending
+      to the last one's fence.
+    WATCH_FENCE stamps a fence when the page is free, never early: a late stamp makes the GPU slower, never faster."""
+
+    def __init__(self, gpu: GpuPicture, shaders: Shaders, picture: tuple[float, float, float, int],
+                 min_seconds: float) -> None:
+        self.gpu, self.shaders, self.picture, self.min_seconds = gpu, shaders, picture, min_seconds
+        self.step = "empty"  # then "calibrate", "time"
+        self.sent_ms = 0.0  # when the batches being waited for were sent
+        self.pictures = 0  # how many pictures they hold
+        self.seconds = 0.0  # the time of one picture, once done
+        self.done = False
+        self.record = self.fence()
+
+    def fence(self) -> Any:
+        gl = self.gpu.gl
+        self.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
+        gl.flush()
+        return WATCH_FENCE(gl, self.sync)
+
+    def send(self, batches: int) -> None:
+        """Batches of shaders.pictures pictures, then a fence"""
+        gpu, pictures = self.gpu, self.shaders.pictures
+        left, top, pixel_size, max_iter = self.picture
+        per_draw = gpu.tiles * gpu.tiles
+        self.sent_ms, self.pictures = float(performance.now()), batches * pictures
+        for _ in range(batches):
+            for first in range(0, pictures, per_draw):
+                gpu.draw_pictures(gpu.timing_framebuffer, gpu.tiles, min(per_draw, pictures - first), left, top,
+                                  pixel_size, max_iter, self.shaders.colors, wait=False)
+        self.record = self.fence()
+
+    def advance(self) -> bool:
+        """True once the time is known (in self.seconds, and the official shader's in gpu.seconds)"""
+        if self.done or not (self.record.at >= 0 or self.record.failed):
+            return self.done
+        self.gpu.gl.deleteSync(self.sync)
+        if self.record.failed:  # the GPU was lost: no time
+            self.finish(float("inf"))
+            return True
+        elapsed_ms = float(self.record.at) - self.sent_ms
+        if self.step == "empty":
+            self.step = "calibrate"
+            self.send(1)
+        elif self.step == "calibrate":
+            if elapsed_ms < BATCH_SECONDS * 1000 and self.shaders.pictures < FENCE_MAX_PICTURES:
+                self.shaders.pictures = min(2 * self.shaders.pictures, FENCE_MAX_PICTURES)
+                self.send(1)
+            else:
+                self.step = "time"
+                batches = math.ceil(self.min_seconds * 1000 / max(elapsed_ms, 1e-3))
+                self.send(min(max(batches, 1), FENCE_MAX_BATCHES))
+        else:
+            self.finish(elapsed_ms / 1000 / self.pictures)
+        return self.done
+
+    def finish(self, seconds: float) -> None:
+        self.seconds, self.done = seconds, True
+        if self.shaders is self.gpu.official:
+            self.gpu.seconds = seconds
